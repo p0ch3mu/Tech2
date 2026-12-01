@@ -1,0 +1,15 @@
+BEGIN;
+CREATE TABLE users(id bigserial PRIMARY KEY,login text UNIQUE NOT NULL,password text NOT NULL,fullname text NOT NULL,position text NOT NULL DEFAULT '',role text NOT NULL CHECK(role IN ('admin','operator','viewer')),active boolean NOT NULL DEFAULT true);
+CREATE TABLE kinds(id bigserial PRIMARY KEY,name text UNIQUE NOT NULL,active boolean NOT NULL DEFAULT true);
+CREATE TABLE places(id bigserial PRIMARY KEY,name text UNIQUE NOT NULL,category text NOT NULL CHECK(category IN ('warehouse','reserve','department')),active boolean NOT NULL DEFAULT true);
+CREATE TABLE movements(id bigserial PRIMARY KEY,name text UNIQUE NOT NULL,src text NOT NULL CHECK(src IN ('warehouse','reserve','department','any')),dst text NOT NULL CHECK(dst IN ('warehouse','reserve','department','same')),active boolean NOT NULL DEFAULT true);
+CREATE TABLE equipment(id bigserial PRIMARY KEY,version integer NOT NULL DEFAULT 0,kind_id bigint NOT NULL REFERENCES kinds,place_id bigint NOT NULL REFERENCES places,inventory text NOT NULL DEFAULT '',serial text NOT NULL DEFAULT '',model text NOT NULL DEFAULT '',supplied date,location text NOT NULL DEFAULT '',person text NOT NULL DEFAULT '',login text NOT NULL DEFAULT '',phone text NOT NULL DEFAULT '',present text NOT NULL DEFAULT '',balance text NOT NULL DEFAULT '',vks text NOT NULL DEFAULT '',radmin text NOT NULL DEFAULT '',office text NOT NULL DEFAULT '',purpose text NOT NULL DEFAULT '',note text NOT NULL DEFAULT '',archived boolean NOT NULL DEFAULT false,CHECK(trim(inventory)<>'' OR trim(serial)<>''));
+CREATE UNIQUE INDEX equipment_inv_unique ON equipment(lower(trim(inventory))) WHERE trim(inventory)<>'' AND NOT archived;
+CREATE UNIQUE INDEX equipment_serial_unique ON equipment(lower(trim(serial))) WHERE trim(serial)<>'' AND NOT archived AND lower(trim(serial)) NOT IN ('н/д','нет','-','n/a');
+CREATE TABLE invoices(id bigserial PRIMARY KEY,created timestamptz NOT NULL DEFAULT now(),actor text NOT NULL,responsible text NOT NULL,recipient text NOT NULL,kit text NOT NULL,note text NOT NULL,items jsonb NOT NULL);
+CREATE TABLE events(id bigserial PRIMARY KEY,equipment_id bigint REFERENCES equipment,invoice_id bigint REFERENCES invoices,created timestamptz NOT NULL DEFAULT now(),actor text NOT NULL,action text NOT NULL,before_data jsonb,after_data jsonb);
+CREATE INDEX events_equipment ON events(equipment_id,id DESC);
+CREATE TABLE legacy_rows(id bigserial PRIMARY KEY,raw jsonb NOT NULL,equipment_id bigint REFERENCES equipment,issue text);
+INSERT INTO kinds(name) VALUES ('сист. блок'),('монитор'),('ноутбук'),('МФУ'),('принтер'),('прочее');
+INSERT INTO movements(name,src,dst) VALUES ('Выдача со склада','warehouse','department'),('Выдача из резерва','reserve','department'),('Возврат на склад','department','warehouse'),('Возврат в резерв','department','reserve'),('Перенос между подразделениями','department','department'),('В резерв','warehouse','reserve'),('Из резерва на склад','reserve','warehouse'),('Изменение данных','any','same');
+COMMIT;
