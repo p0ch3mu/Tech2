@@ -1,0 +1,574 @@
+--- a/README.md
++++ b/README.md
+@@ -1,7 +1,6 @@
+-> Версия 2.2: для обновления существующей установки см. UPDATE.md. Остальные инструкции по первоначальной установке сохраняются.
+-# Версия 2.1
++# СВТ Web 2.3
+ 
+-Для обновления установленной версии 2.0 используйте UPDATE.md и update.sh. Для чистой установки используйте инструкцию ниже, распаковав каталог svt-web-v2.1 и переименовав его в svt-web-v2.
++**Для уже установленной v2 используйте [UPDATE.md](UPDATE.md). Не создавайте новую базу и не переустанавливайте систему.**
+ 
+ # СВТ Web 2 — установка рядом с первой версией
+ 
+@@ -12,7 +11,8 @@
+ ```sh
+ apt install apache2 php-fpm php-pgsql php-cli postgresql unzip
+ systemctl enable --now postgresql apache2
+-unzip svt-web-v2.zip -d /opt
++unzip Tech2-v2.3.zip -d /opt
++mv /opt/Tech2-main /opt/svt-web-v2
+ cd /opt/svt-web-v2
+ id svtweb || useradd --system --no-create-home --shell /usr/sbin/nologin svtweb
+ install -d -o svtweb -g svtweb -m 700 /var/lib/svt2/sessions
+@@ -63,19 +63,13 @@
+ 
+ ## Импорт
+ 
+-Экспортируйте исходный лист в CSV UTF-8, все 22 столбца в исходном порядке. Скрипт определяет `;` или `,` автоматически, либо принимает явно. Копию CSV с реальными данными храните вне public; системному пользователю svtweb требуется доступ на чтение.
+-
+-```sh
+-sudo -u svtweb php /opt/svt-web-v2/import.php /путь/basa.csv ';'
+-```
+-
+-В новой БД сохраняются все исходные строки, отдельно от оборудования. Для уникальных идентификаторов создаются карточки; группы повторяющихся инвентарных номеров не превращаются автоматически в одну карточку, поскольку нельзя доказать, что это история одного предмета, а не дубликаты. Они доступны в разделе «Импортированные записи / Только конфликты». Сверьте исходник и создайте карточку вручную; автоматического разрешения конфликтов и связывания таких строк пока нет. При повторяющемся серийном номере без совпадающего инвентарного номера первая успешно созданная карточка остаётся, остальные строки отмечаются конфликтом. До эксплуатации сверить и её. Склад и резерв распознаются по суффиксам /СКЛ и /РЗВ; остальные места считаются подразделениями. Проверьте справочник после импорта. Чтобы изменить категорию занятого места, пока требуется отдельная согласованная миграция. Старые накладные сохраняются как исходные строки, но печатный архив не восстанавливается. Новая нумерация начинается после максимального числового номера в CSV. Повторный импорт в непустой архив исходных строк блокируется.
++Поддерживаются 22/24 поля, CSV UTF-8/Windows-1251 и XLSX. Алгоритм группировки истории, первичный импорт и пересборка ранее загруженных строк описаны в [UPDATE.md](UPDATE.md).
+ 
+ ## Работа
+ 
+ Администратор создаёт пользователей, задаёт роли, меняет пароль, отключает аккаунты, редактирует справочники. Удаление логическое, чтобы сохранить историю; последний активный администратор защищён. Оператор добавляет и редактирует карточки, проводит накладные. Наблюдатель только читает. Архивировать карточку может администратор, если она не в подразделении. Типы и места задаются через справочники, а не config.php.
+ 
+-Правила перемещения задаются категориями исходного и конечного места. Выдача возможна со склада или из резерва, но не из подразделения; перенос между подразделениями разрешён отдельно. Нельзя переместить в то же место, кроме операции изменения данных. При возврате на склад/резерв данные получателя и кабинета очищаются. Поля наличия, баланса, лицензий остаются независимыми, поскольку точные правила старых макросов неизвестны. Операция проверяется на сервере, блокируются карточки, проверяются версии, повтор в накладной запрещён. Все строки накладной сохраняются одной транзакцией. Накладная хранит снимок печатных полей и подписантов. История карточки показывает автора, дату и изменения полей.
++Правила перемещения задаются категориями исходного и конечного места. Выдача возможна со склада или из резерва, но не из подразделения; перенос между подразделениями разрешён отдельно. Нельзя переместить в то же место, кроме операции изменения данных. При возврате на склад/резерв данные получателя и кабинета очищаются. Поля наличия, баланса, лицензий остаются независимыми, поскольку точные правила старых макросов неизвестны. Операция проверяется на сервере, блокируются карточки, проверяются версии, повтор в накладной запрещён. Все строки накладной сохраняются одной транзакцией. Накладная хранит снимок печатных полей и подписантов. История карточки показывает автора, дату и изменения полей, а также связанные строки старого Excel. Массовое перемещение — до 6 позиций; архивирование и восстановление администратором.
+ 
+ ## Резервирование
+ 
+@@ -91,4 +85,4 @@
+ 4. Проверьте роль наблюдателя и отключение аккаунта, печать и импорт тестового CSV.
+ 5. Проверьте журнал, восстановление резервной копии и правила ИБ.
+ 
+-Синтаксис PHP проверен в среде сборки, полного теста с PostgreSQL и Astra Linux не было. Интерфейс накладной загружает список оборудования целиком (для 36 тыс. записей желательно следующим шагом сделать серверный поиск); архив накладных и общий журнал пока показывают последние 200/300 записей. История отдельной карточки показывается полностью. Не переносите рабочую базу без сверки на тестовой копии.
++Синтаксис PHP проверен в среде сборки, полного теста с PostgreSQL и Astra Linux не было. Интерфейс накладной использует серверный поиск по оборудованию; архив накладных и общий журнал пока показывают последние 200/300 записей. История отдельной карточки показывается полностью. Не переносите рабочую базу без сверки на тестовой копии.
+--- a/UPDATE.md
++++ b/UPDATE.md
+@@ -1,20 +1,62 @@
+-# Обновление СВТ Web 2.2
++# СВТ Web 2.3 — обновление существующей версии 2
+ 
+-Для установленной версии 2.0 или 2.1 в /opt/svt-web-v2. База svt2, пользователи и config.php сохраняются. Изменений схемы БД нет.
++Это обновление **исходников Tech2-main (v2.2)**, а не отдельное приложение v3. Остаются `/opt/svt-web-v2`, PostgreSQL `svt2`, системный пользователь/роль `svtweb`, PHP-FPM `/run/php/svt2.sock`, адрес `/svt2/` и действующий `config.php`. Пароль PostgreSQL не добавляется. Никаких новых баз/ролей. Старый вложенный архив v3 не используется.
+ 
+-От root, в папке с архивом:
++## Установить обновление
++
++От root, в период обслуживания (не проводите накладные и не запускайте импорт одновременно с обновлением):
+ 
+ ```bash
+-unzip svt-web-v2.2.zip -d /opt
+-bash /opt/svt-web-v2.2/update.sh
++unzip Tech2-v2.3.zip -d /opt/svt2-update
++bash /opt/svt2-update/Tech2-main/update.sh
+ ```
+ 
+-Откройте http://192.168.3.30/svt2/ и нажмите Ctrl+F5.
++Скрипт проверяет PHP-синтаксис и фактическую БД/роль, сохраняет `pg_dump -Fc svt2` и копии заменяемых файлов в закрытом каталоге `/opt/svt-web-v2-backup-*`, применяет `migrate.sql` и устанавливает изменённые файлы. Накладные, учётные записи, справочники, существующие карточки, история и исходные строки не удаляются. Миграция добавляет два текстовых поля, индекс истории и таблицу состояния импорта. Если найдён ровно один выделенный пул `svt2.conf`, добавляются отсутствующие параметры размера загрузки; существующие параметры и Apache остаются нетронутыми. Проверьте вывод скрипта. Откройте старый адрес `/svt2/`, Ctrl+F5.
+ 
+-Новая накладная: единый поиск по номеру, типу, модели, ФИО; Enter добавляет единственный найденный результат, иначе выберите результат мышью. В накладной находятся только выбранные карточки. Укажите операцию и назначение. Для выдачи/переноса требуется ФИО либо логин получателя. Сообщение возле каждой позиции объясняет, что осталось заполнить. Проведение требует подтверждения. После успеха открывается печатная форма.
++## Уже импортировали старую таблицу?
+ 
+-Максимум 6 позиций, как в исходном шаблоне. Список поиска ограничен 30 результатами. Повторное добавление блокируется, сервер проверяет версии и допустимость перемещений в транзакции.
++После обновления сначала посмотрите количество строк:
+ 
+-Скрипт сохраняет копию заменяемых файлов в /opt/svt-web-v2-code-backup-* . Для отката скопируйте содержимое именно созданной резервной папки поверх /opt/svt-web-v2/ и обновите браузер.
++```bash
++sudo -u postgres psql -d svt2 -c "SELECT (SELECT count(*) FROM legacy_rows) AS source_rows,(SELECT count(*) FROM equipment) AS cards,(SELECT count(*) FROM legacy_rows WHERE issue IS NOT NULL) AS review;"
++```
+ 
+-Проверки: PHP lint, node --check, Chromium с имитацией API: поиск, Enter, добавление нескольких позиций, допустимые операции, проверка получателя, дубликаты, удаление. Реальное соединение PostgreSQL и проведение на Astra Linux в этой среде не проверялись.
++Если исходные строки уже есть, **не запускайте первичный импорт**. Выполните пересборку истории на основе сохранённых строк:
++
++```bash
++sudo -u svtweb php /opt/svt-web-v2/import.php --repair
++```
++
++Это не удаляет существующие карточки и не меняет их текущие места/получателей. Для ранее не связанных однозначных групп создаются актуальные карточки. Каждая исходная строка связывается с карточкой. Если в прежнем архиве были только 22 поля, а исходный файл с 24 полями сохранился, вместо команды выше можно использовать:
++
++```bash
++sudo -u svtweb php /opt/svt-web-v2/import.php --repair /svt123_utf8.csv ';'
++```
++
++Файл должен быть доступен `svtweb` для чтения. Сверяются число, порядок записей и значения первых 22 полей; при расхождении всё отменяется. Новые поля сохраняются в исходных строках; в уже существующей карточке заполняются только пустые дополнительные поля при версии 0 и однозначной связи. Рабочие изменения сотрудников не перезаписываются. Если часть истории дополнительно связана со старой карточкой, она остаётся на проверке актуальности.
++
++## Если импорт ещё не выполнен
++
++```bash
++sudo -u svtweb php /opt/svt-web-v2/import.php --preview /svt123_utf8.csv ';'
++sudo -u svtweb php /opt/svt-web-v2/import.php /svt123_utf8.csv ';'
++```
++
++Либо используйте меню «Импорт» (администратор). Есть предварительная проверка, первичная загрузка, пересборка и индикатор хода обработки. Предварительная проверка анализирует файл без изменения учёта, но не гарантирует отсутствие конфликтов с уже существующими карточками. Повторный первичный импорт в непустой `legacy_rows` запрещён. CSV в UTF-8/Windows-1251, `;` или `,`, 22/24 столбца, сопоставление известных заголовков. XLSX читается встроенным `xlsx.py` через `/usr/bin/python3` без сторонних библиотек; выбирается лист «База», иначе первый лист. Формулы не пересчитываются: нужны сохранённые значения, при отсутствии которых используется CSV. Лимит 100 000 строк и 100 МБ файла. Если FPM не принимает файл, проверьте `upload_max_filesize` и `post_max_size` именно в выделенном пуле; для большого импорта можно использовать CLI. Прогресс хранится в `import_jobs`, не в открытом файле; при сбое PHP-FPM возможен статус «unknown»/устаревший статус, проверьте архив до повтора.
++
++## Правила истории
++
++- Группы по нормализованным инвентарному/серийному номерам, в том числе когда в части строк один номер отсутствует. Значения н/д, нет, б/н, прочерк не идентификаторы. Исходные значения остаются в архиве.
++- Однозначное актуальное состояние — по самой поздней корректной дате перемещения; полностью одинаковые записи последней даты остаются историей. Противоречивые номера/типы, разные строки с одинаковой последней датой, отсутствие идентификаторов или даты в повторяющейся группе требуют сверки. Группы не удаляются.
++- История из Excel видна в карточке, отсортирована по дате; ссылка открывает все 24 поля. Новые операции остаются в действующем журнале `events`. Старые бумажные накладные не превращаются автоматически в печатные документы; номер, дата и исходная строка сохранены.
++- Ручная проверка: «На проверке» / «Импортированные записи». Номер накладной новой операции продолжает существующую последовательность, с учётом числовых номеров исходных записей. Справочник склада/резерва по прежним суффиксам /СКЛ и /РЗВ; проверьте категории. При импорте чтение базы доступно, записи/перемещения могут ожидать блокировку до завершения транзакции.
++
++## Оборудование
++
++Чекбоксы на текущей странице, счётчик выбора, массовое перемещение до 6 позиций в существующую форму накладной (ограничение старого печатного шаблона), архивирование и восстановление администратором. Удаление логическое. Сохранено старое правило: техника в подразделении сначала возвращается на склад/резерв. Проверяются версии карточек, права, CSRF. Пагинация 50/100/200/500 записей, номера страниц внизу; выбор действует на текущей странице. Все изменения учёта одной операции атомарны.
++
++## Откат и проверки
++
++Откат к старому коду: скопируйте только сохранённые файлы из `backup/code` поверх старой установки. Добавленные таблицы/поля не мешают старому коду. Полный откат БД из дампа — отдельная операция администратора PostgreSQL во время обслуживания, с потерей всех более поздних операций, поэтому автоматического отката завершённого импорта нет. Не удаляйте рабочую БД. Сначала проверяйте на копии.
++
++Проверены синтаксис PHP/JS/Python/Bash, анализ CSV/XLSX, группировка и спорные даты на тестовых данных. Реальный PostgreSQL и Astra Linux в среде разработки недоступны; интеграционные проверки миграции, импорта и проведения накладной выполняются на тестовой копии вашей БД. PHP целевой 7.2+, проверка синтаксиса выполняется также установленным PHP перед обновлением.
+--- a/common.php
++++ b/common.php
+@@ -11,7 +11,7 @@
+ function p($k,$default=''){return isset($_POST[$k])&&is_scalar($_POST[$k])?trim((string)$_POST[$k]):$default;}
+ function g($k,$default=''){return isset($_GET[$k])&&is_scalar($_GET[$k])?(string)$_GET[$k]:$default;}
+ function eventlog($id,$action,$before,$after,$actor,$invoice=null){q('INSERT INTO events(equipment_id,invoice_id,actor,action,before_data,after_data) VALUES(?,?,?,?,?,?)',[$id,$invoice,$actor,$action,$before===null?null:j($before),$after===null?null:j($after)]);}
+-const EF=['inventory'=>'Инвентарный номер','serial'=>'Серийный номер','model'=>'Модель / состав','supplied'=>'Дата поставки','location'=>'Кабинет / расположение','person'=>'ФИО пользователя','login'=>'Учётная запись','phone'=>'Телефон','present'=>'Наличие','balance'=>'Баланс','vks'=>'ВКС','radmin'=>'Радмин','office'=>'МС Офис','purpose'=>'Назначение','note'=>'Примечание'];
++const EF=['inventory'=>'Инвентарный номер','serial'=>'Серийный номер','model'=>'Модель / состав','supplied'=>'Дата поставки','location'=>'Кабинет / расположение','person'=>'ФИО пользователя','login'=>'Учётная запись','phone'=>'Телефон','present'=>'Наличие','balance'=>'Принадлежность','vks'=>'ВКС','radmin'=>'Радмин','office'=>'МС Офис','purpose'=>'Назначение','note'=>'Примечание','pc_number'=>'№ ПК','duplicate'=>'Дубль'];
+ const CAT=['warehouse'=>'Склад','reserve'=>'Резерв','department'=>'Подразделение','any'=>'Любое','same'=>'Без перемещения'];
+ function equipment($id,$lock=false){$r=one('SELECT e.*,k.name AS kind,l.name AS place,l.category FROM equipment e JOIN kinds k ON k.id=e.kind_id JOIN places l ON l.id=e.place_id WHERE e.id=?'.($lock?' FOR UPDATE OF e':''),[$id]);if(!$r)fail('Оборудование не найдено');return $r;}
+ function allowed($e,$m,$dest){if($e['archived']||!$m||!$dest||!$m['active']||!$dest['active'])return false;if($m['src']!=='any'&&$m['src']!==$e['category'])return false;if($m['dst']==='same')return (string)$dest['id']===(string)$e['place_id'];return $m['dst']===$dest['category']&&(string)$dest['id']!==(string)$e['place_id'];}
+--- a/fields.php
++++ b/fields.php
+@@ -1,2 +1,2 @@
+ <?php
+-const F=['moved'=>'Дата перемещения','invoice'=>'Номер накладной','movement'=>'Тип перемещения','source'=>'Откуда','department'=>'Подразделение','present'=>'Наличие','balance'=>'На чьем балансе','kind'=>'Тип оборудования','inventory'=>'Инв. № оборудования','serial'=>'Серийный № оборудования','model'=>'Состав / Модель оборудования','supplied'=>'Дата поставки','location'=>'Расположение оборудования','person'=>'ФИО пользователя','login'=>'Номер учетной записи','phone'=>'Телефон','vks'=>'ВКС','radmin'=>'Радмин','office'=>'МС Офис','purpose'=>'Назначение','note'=>'Примечание','operator'=>'Учетная запись оператора'];
++const F=['moved'=>'Дата перемещения','invoice'=>'№ накладной','movement'=>'Тип перемещения','source'=>'Откуда','department'=>'№ подразделения','present'=>'Наличие','balance'=>'Принадлежность','kind'=>'Тип оборудования','inventory'=>'Инв. № оборудования','serial'=>'Серийный № оборудования','model'=>'Состав / Модель оборудования','supplied'=>'Дата поставки','location'=>'Месторасположение оборудования','person'=>'ФИО пользователя / ответственного лица','login'=>'Имя учётной записи (логин)','phone'=>'№ тел. пользователя / ответственного лица','vks'=>'ВКС','radmin'=>'Radmin','office'=>'MS Office','purpose'=>'Назначение','note'=>'Примечание','operator'=>'Ответственное лицо отд. 371','pc_number'=>'№ ПК','duplicate'=>'Дубль'];
+--- a/import.php
++++ b/import.php
+@@ -1,6 +1,4 @@
+ <?php
+-require __DIR__.'/common.php';
+-if(PHP_SAPI!=='cli'||count($argv)<2)exit("php import.php file.csv [; или ,]\n");
+-function dateval($v){if($v==='')return null;foreach(['!d.m.Y','!Y-m-d','!d/m/Y'] as $fmt){$d=DateTime::createFromFormat($fmt,$v);$err=DateTime::getLastErrors();if($d&&(!$err||(!$err['warning_count']&&!$err['error_count'])))return $d->format('Y-m-d');}return null;}
+-$f=fopen($argv[1],'r');if(!$f)exit(1);$sep=$argv[2]??';';if(!isset($argv[2])){$line=fgets($f);rewind($f);$sep=count(str_getcsv($line,';'))===22?';':',';}$header=fgetcsv($f,0,$sep);if(!$header||count($header)!==22)exit("Ожидается 22 столбца; проверьте разделитель\n");$all=[];$n=1;while(($r=fgetcsv($f,0,$sep))!==false){$n++;if(count($r)===1&&trim((string)$r[0])==='')continue;if(count($r)!==22)exit("Строка $n: ".count($r)." столбцов вместо 22\n");$r=array_map('trim',$r);$a=array_combine(array_keys(F),$r);if(!preg_match('//u',implode('',$r)))exit("Строка $n: требуется UTF-8\n");$all[]=$a;}fclose($f);
+-$db->beginTransaction();try{q('LOCK TABLE legacy_rows IN SHARE ROW EXCLUSIVE MODE');if(q('SELECT count(*) FROM legacy_rows')->fetchColumn()>0)fail('Импорт уже выполнялся. Используйте пустую тестовую БД или отдельную миграцию.');$groups=[];foreach($all as $i=>$a){$key=$a['inventory']!==''?'i:'.strtolower($a['inventory']):($a['serial']!==''&&!in_array(strtolower($a['serial']),['н/д','нет','-','n/a'],true)?'s:'.strtolower($a['serial']):'unknown:'.$i);$groups[$key][]=$i;}$ids=[];$issues=[];$max=0;foreach($all as $a)if(ctype_digit($a['invoice']))$max=max($max,(int)$a['invoice']);foreach($groups as $key=>$idx){if(count($idx)>1||strpos($key,'unknown:')===0){foreach($idx as $i)$issues[$i]='Повтор номера или отсутствует идентификатор; требуется сверка';continue;}$i=$idx[0];$a=$all[$i];if(!$a['kind']||!$a['department']){$issues[$i]='Не указан тип или место';continue;}$db->exec('SAVEPOINT item');try{$kind=q('INSERT INTO kinds(name) VALUES(?) ON CONFLICT(name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[$a['kind']])->fetchColumn();$cat=preg_match('~/(СКЛ|скл)$~u',$a['department'])?'warehouse':(preg_match('~/(РЗВ|рзв)$~u',$a['department'])?'reserve':'department');$place=q('INSERT INTO places(name,category) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[$a['department'],$cat])->fetchColumn();$v=['kind_id'=>$kind,'place_id'=>$place];foreach(EF as $k=>$label)$v[$k]=$k==='supplied'?dateval($a[$k]):$a[$k];$id=q('INSERT INTO equipment('.implode(',',array_keys($v)).') VALUES('.implode(',',array_fill(0,count($v),'?')).') RETURNING id',array_values($v))->fetchColumn();eventlog($id,'Импорт исходной записи',null,equipment($id),'Импорт: '.$a['operator']);$ids[$i]=$id;$db->exec('RELEASE SAVEPOINT item');}catch(PDOException $e){$db->exec('ROLLBACK TO SAVEPOINT item');$db->exec('RELEASE SAVEPOINT item');if($e->getCode()!=='23505')throw $e;$issues[$i]='Конфликт инвентарного или серийного номера';}}foreach($all as $i=>$a)q('INSERT INTO legacy_rows(raw,equipment_id,issue) VALUES(?,?,?)',[j($a),$ids[$i]??null,$issues[$i]??null]);if($max>0)q("SELECT setval(pg_get_serial_sequence('invoices','id'), GREATEST(?,COALESCE((SELECT max(id) FROM invoices),1)), true)",[$max]);$db->commit();echo 'Исходных строк: '.count($all).'; карточек: '.count($ids).'; конфликтов: '.count($issues)."\n";}catch(Throwable $e){$db->rollBack();fwrite(STDERR,$e->getMessage()."\n");exit(1);}
++if(PHP_SAPI!=='cli')exit(1);
++require __DIR__.'/common.php';require __DIR__.'/importer.php';
++try{$mode=$argv[1]??'';$repair=$mode==='--repair';$preview=$mode==='--preview';$file=$argv[$repair||$preview?2:1]??null;$sep=$argv[$repair||$preview?3:2]??null;if(!$file&&!$repair)fail('php import.php file.csv|file.xlsx [; или ,] | php import.php --preview file | php import.php --repair [file]');$all=$file?read_input_rows($file,$file,$sep):null;if($preview){echo preview_message(preview_history($all)).PHP_EOL;exit;}import_history($all,$repair?'repair':'new',function($m){echo $m.PHP_EOL;flush();});}catch(Throwable $e){fwrite(STDERR,$e->getMessage().PHP_EOL);exit(1);}
+--- /dev/null
++++ b/importer.php
+@@ -0,0 +1,68 @@
++<?php
++// The importer is shared by the CLI and the administrator's web page.
++function dateval($v){$v=trim((string)$v);if($v==='')return null;$formats=preg_match('/^[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{2}$/D',$v)?['!d.m.y']:['!d.m.Y','!Y-m-d','!d/m/Y'];foreach($formats as $fmt){$d=DateTime::createFromFormat($fmt,$v);$err=DateTime::getLastErrors();if($d&&(!$err||(!$err['warning_count']&&!$err['error_count'])))return $d->format('Y-m-d');}return null;}
++function fold_text($v){if(function_exists('mb_strtolower'))return mb_strtolower($v,'UTF-8');static $map=null;if($map===null)$map=array_combine(preg_split('//u','АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ',-1,PREG_SPLIT_NO_EMPTY),preg_split('//u','абвгдеёжзийклмнопрстуфхцчшщъыьэюя',-1,PREG_SPLIT_NO_EMPTY));return strtr(strtolower($v),$map);}
++function identifier($v){$v=fold_text(trim((string)$v));return in_array($v,['','н/д','нет','-','n/a','н.д.','б/н','—'],true)?'':$v;}
++function header_key($v){return preg_replace('/[^\pL\pN]+/u','',str_replace('ё','е',fold_text(trim((string)$v))));}
++function header_map($header){
++ $aliases=[
++ 'moved'=>['Дата перемещения'],'invoice'=>['№ накладной','Номер накладной','Накладная'],'movement'=>['Тип перемещения'],'source'=>['Откуда'],'department'=>['№ подразделения','Подразделение','Номер подразделения','Куда'],'present'=>['Наличие'],'balance'=>['Принадлежность','На чьем балансе','Баланс'],'kind'=>['Тип оборудования'],'inventory'=>['Инв. № оборудования','Инвентарный номер','Инвентарный номер оборудования','Инв. номер оборудования','Инв. №'],'serial'=>['Серийный № оборудования','Серийный номер','Серийный номер оборудования','Серийный №'],'model'=>['Состав / Модель оборудования','Состав / Модель','Модель оборудования'],'supplied'=>['Дата поставки'],'location'=>['Месторасположение оборудования','Расположение оборудования','Местоположение оборудования'],'person'=>['ФИО пользователя / ответственного лица','ФИО пользователя','ФИО пользователя / ответственного лица'],'login'=>['Имя учётной записи (логин)','Номер учетной записи','Имя учетной записи','Логин'],'phone'=>['№ тел. пользователя / ответственного лица','Телефон','Номер телефона пользователя / ответственного лица'],'vks'=>['ВКС'],'radmin'=>['Radmin','Радмин'],'office'=>['MS Office','МС Офис','MS Офис'],'purpose'=>['Назначение'],'note'=>['Примечание'],'operator'=>['Ответственное лицо отд.371','Номер учетной записи оператора','Учетная запись оператора','Ответственное лицо'],'pc_number'=>['№ ПК','Номер ПК'],'duplicate'=>['Дубль']];
++ $width=count($header);if(!in_array($width,[22,24],true))fail('Ожидается 22 или 24 столбца, найдено '.$width);$lookup=[];foreach($aliases as $k=>$names){$names[]=F[$k];foreach($names as $v)$lookup[header_key($v)]=$k;}$map=[];foreach($header as $i=>$v){$key=header_key($v);if(!isset($lookup[$key]))fail('Неизвестный заголовок №'.($i+1).': '.$v);$k=$lookup[$key];if(in_array($k,$map,true))fail('Повтор заголовка: '.$v);$map[$i]=$k;}$required=array_slice(array_keys(F),0,$width);foreach($required as $k)if(!in_array($k,$map,true))fail('Нет столбца: '.F[$k]);return $map;
++}
++function read_csv_rows($file,$sep=null){
++ if(!is_file($file)||!is_readable($file))fail('Файл недоступен для чтения');if(filesize($file)>100*1024*1024)fail('Файл больше 100 МБ');$bytes=file_get_contents($file);if($bytes===false)fail('Не удалось прочитать файл');
++ if(substr($bytes,0,3)==="\xEF\xBB\xBF")$bytes=substr($bytes,3);
++ if(!preg_match('//u',$bytes)){$bytes=iconv('CP1251','UTF-8',$bytes);if($bytes===false||!preg_match('//u',$bytes))fail('Не удалось преобразовать кодировку');}
++ if(strpos($bytes,"\0")!==false)fail('CSV содержит нулевые байты. Используйте UTF-8 или Windows-1251');
++ $f=fopen('php://temp','w+');fwrite($f,$bytes);unset($bytes);rewind($f);
++ if($sep!==null&&!in_array($sep,[';',','],true))fail('Разделитель должен быть ; или ,');
++ if($sep===null){$line=fgets($f);rewind($f);foreach([';',','] as $candidate){if(in_array(count(str_getcsv($line,$candidate,'"',"\x1D")),[22,24],true)){$sep=$candidate;break;}}}if($sep===null)fail('Не найден разделитель CSV');
++ $header=fgetcsv($f,0,$sep,'"',"\x1D");$map=header_map($header?:[]);$width=count($map);$out=[];$n=1;$blank=array_fill_keys(array_keys(F),'');
++ while(($r=fgetcsv($f,0,$sep,'"',"\x1D"))!==false){$n++;if(count($r)===1&&trim((string)$r[0])==='')continue;if(count($r)!==$width)fail('Запись '.$n.': '.count($r).' столбцов вместо '.$width);$a=$blank;foreach($map as $i=>$k)$a[$k]=trim((string)$r[$i]);$out[]=$a;if(count($out)>100000)fail('Больше 100 000 записей за один импорт');}fclose($f);if(!$out)fail('Нет данных');return $out;
++}
++function read_input_rows($file,$name,$sep=null){if(strtolower(pathinfo($name,PATHINFO_EXTENSION))!=='xlsx')return read_csv_rows($file,$sep);if(!is_executable('/usr/bin/python3'))fail('Для XLSX требуется python3; CSV доступен без него');$tmp=tempnam(sys_get_temp_dir(),'svt2-xlsx-');if(!$tmp)fail('Не удалось создать временный файл');try{$cmd='/usr/bin/python3 '.escapeshellarg(__DIR__.'/xlsx.py').' '.escapeshellarg($file).' '.escapeshellarg($tmp).' 2>&1';$output=[];$code=0;exec($cmd,$output,$code);if($code!==0)fail('Ошибка XLSX: '.implode(' ',array_slice($output,-2)));return read_csv_rows($tmp,';');}finally{unlink($tmp);}}
++function root_index(&$parents,$i){while($parents[$i]!==$i){$parents[$i]=$parents[$parents[$i]];$i=$parents[$i];}return $i;}
++function plan_groups($all){$parents=[];$seen=[];foreach($all as $i=>$a){$parents[$i]=$i;foreach(['inventory','serial'] as $k){$v=identifier($a[$k]??'');if($v==='')continue;$key=$k.':'.$v;if(isset($seen[$key])){$parents[root_index($parents,$i)]=root_index($parents,$seen[$key]);}else $seen[$key]=$i;}}$groups=[];foreach($all as $i=>$a)$groups[root_index($parents,$i)][]=$i;return $groups;}
++function latest_group($all,$idx){$inv=[];$ser=[];$kinds=[];$latest=[];$max='';foreach($idx as $i){$a=$all[$i];$v=identifier($a['inventory']??'');if($v!=='')$inv[$v]=true;$v=identifier($a['serial']??'');if($v!=='')$ser[$v]=true;if(trim($a['kind']??'')!=='')$kinds[fold_text(trim($a['kind']))]=true;$date=dateval($a['moved']??'');if($date===null&&count($idx)>1)return [null,'Нет корректной даты перемещения'];if(!$latest||($date??'')>$max){$max=$date??'';$latest=[$i];}elseif(($date??'')===$max)$latest[]=$i;}
++ if(!$inv&&!$ser)return [null,'Нет идентификатора'];if(count($inv)>1||count($ser)>1)return [null,'Противоречивые инвентарные / серийные номера'];if(count($kinds)>1)return [null,'Различные типы оборудования с одним идентификатором'];$i=$latest[0];foreach($latest as $j)if($all[$j]!==$all[$i])return [null,'Разные записи на последнюю дату'];$a=$all[$i];if(empty($a['kind'])||empty($a['department']))return [null,'Не указан тип или место'];return [$i,null];}
++function group_snapshot($all,$idx,$latest){$a=$all[$latest];foreach(['inventory','serial'] as $k){if(identifier($a[$k]??'')!=='')continue;$a[$k]='';foreach($idx as $i)if(identifier($all[$i][$k]??'')!==''){$a[$k]=$all[$i][$k];break;}}return $a;}
++function preview_history($all){$groups=plan_groups($all);$good=0;$bad=0;$reasons=[];foreach($groups as $idx){list($latest,$issue)=latest_group($all,$idx);if($issue){$bad+=count($idx);$reasons[$issue]=($reasons[$issue]??0)+count($idx);}else $good++;}return ['rows'=>count($all),'groups'=>count($groups),'cards'=>$good,'issues'=>$bad,'reasons'=>$reasons];}
++function preview_message($v){$s='Строк: '.$v['rows'].'; групп: '.$v['groups'].'; однозначных карточек: '.$v['cards'].'; строк на проверке: '.$v['issues'];foreach($v['reasons'] as $why=>$count)$s.=' | '.$why.': '.$count;return $s;}
++function import_history($all,$mode,$progress,$actor='Импорт'){
++ global $db;$db->beginTransaction();try{
++ if(!q('SELECT pg_try_advisory_xact_lock(238021)')->fetchColumn())fail('Другой импорт уже выполняется');
++ q('LOCK TABLE legacy_rows IN SHARE ROW EXCLUSIVE MODE');q('LOCK TABLE equipment IN SHARE ROW EXCLUSIVE MODE');
++ $old=rows('SELECT id,raw,equipment_id,issue FROM legacy_rows ORDER BY id');$repair=$mode==='repair';
++ if(!$repair&&$old)fail('Импорт уже выполнялся. Для старого архива используйте режим --repair.');
++ if($repair){if(!$old)fail('Нет ранее импортированных строк');$saved=[];foreach($old as $r){$a=json_decode($r['raw'],true);if(!is_array($a))fail('Некорректная исходная запись');$saved[]=array_replace(array_fill_keys(array_keys(F),''),$a);}
++ if($all!==null){if(count($all)!==count($saved))fail('Число строк нового файла отличается от архива; ничего не изменено');$keys=array_slice(array_keys(F),0,22);foreach($saved as $i=>$a){foreach($keys as $k)if(trim((string)($a[$k]??''))!==trim((string)$all[$i][$k]))fail('Файл отличается от сохранённой записи '.($i+1).' ('.$k.'); ничего не изменено');foreach(['pc_number','duplicate'] as $k)if(isset($a[$k])&&$a[$k]!==''&&$a[$k]!==$all[$i][$k])fail('Дополнительное поле отличается в записи '.($i+1));$all[$i]=array_replace($a,$all[$i]);}}else $all=$saved;
++ unset($saved);
++ }
++ $total=count($all);$progress('Исходных записей: '.$total,0,$total);$groups=plan_groups($all);$created=0;$linked=0;$issues=0;$done=0;$max=0;
++ foreach($all as $a){$num=(string)($a['invoice']??'');if(ctype_digit($num)&&strlen(ltrim($num,'0'))<=15)$max=max($max,(int)$num);}
++ $known=[];foreach(rows('SELECT id,inventory,serial FROM equipment') as $r)foreach(['inventory','serial'] as $k){$v=identifier($r[$k]);if($v!=='')$known[$k.':'.$v][$r['id']]=true;}
++ $kindCache=[];foreach(rows('SELECT id,name FROM kinds') as $r)$kindCache[$r['name']]=$r['id'];$placeCache=[];foreach(rows('SELECT id,name,category FROM places') as $r)$placeCache[$r['name']]=$r;
++ $cols=array_merge(['kind_id','place_id'],array_keys(EF));$insert=$db->prepare('INSERT INTO equipment('.implode(',',$cols).') VALUES('.implode(',',array_fill(0,count($cols),'?')).') RETURNING *');
++ $rawStmt=$db->prepare($repair?'UPDATE legacy_rows SET raw=?,equipment_id=?,issue=? WHERE id=?':'INSERT INTO legacy_rows(raw,equipment_id,issue) VALUES(?,?,?)');
++ $audit=$db->prepare('INSERT INTO events(equipment_id,actor,action,before_data,after_data) VALUES(?,?,?,?,?)');
++ foreach($groups as $idx){list($latest,$issue)=latest_group($all,$idx);$id=null;$prior=[];if($repair)foreach($idx as $i)if($old[$i]['equipment_id'])$prior[$old[$i]['equipment_id']]=true;
++ if(count($prior)>1)$issue='История уже связана с разными карточками';$a=$latest===null?null:group_snapshot($all,$idx,$latest);$matches=[];
++ if($a!==null)foreach(['inventory','serial'] as $k){$value=identifier($a[$k]??'');if($value!=='')foreach($known[$k.':'.$value]??[] as $eid=>$unused)$matches[$eid]=true;}
++ if(!$issue&&$prior){$id=array_keys($prior)[0];$existing=equipment($id);foreach(['inventory','serial'] as $k){$x=identifier($existing[$k]);$y=identifier($a[$k]??'');if($x!==''&&$y!==''&&$x!==$y)$issue='Существующая карточка имеет другой идентификатор';}if(array_diff_key($matches,$prior))$issue='Идентификаторы совпадают с другой карточкой';
++ if(!$issue){$newLinks=false;foreach($idx as $i)if(!$old[$i]['equipment_id']||$old[$i]['issue']==='История связана; проверьте актуальность существующей карточки')$newLinks=true;
++ // Only enrich untouched imported cards; never replace live location, recipient, etc.
++ if(!$newLinks&&(int)$existing['version']===0){$pc=$existing['pc_number']!==''?$existing['pc_number']:($a['pc_number']??'');$dup=$existing['duplicate']!==''?$existing['duplicate']:($a['duplicate']??'');if($pc!==$existing['pc_number']||$dup!==$existing['duplicate']){q('UPDATE equipment SET pc_number=?,duplicate=?,version=version+1 WHERE id=?',[$pc,$dup,$id]);$audit->execute([$id,$actor,'Дополнение полей из Excel',j($existing),j(equipment($id))]);}}
++ if($newLinks)$issue='История связана; проверьте актуальность существующей карточки';
++ }}
++ if(!$issue&&!$id){if($matches){$issue='Найдена существующая карточка; требуется ручная сверка';}else{$db->exec('SAVEPOINT item');try{
++ $kind=$kindCache[$a['kind']]??null;if(!$kind)$kind=q('INSERT INTO kinds(name) VALUES(?) ON CONFLICT(name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[$a['kind']])->fetchColumn();
++ $place=$placeCache[$a['department']]??null;if(!$place){$cat=preg_match('~/СКЛ$~iu',$a['department'])?'warehouse':(preg_match('~/РЗВ$~iu',$a['department'])?'reserve':'department');$place=one('INSERT INTO places(name,category) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET name=EXCLUDED.name RETURNING id,name,category',[$a['department'],$cat]);}
++ $v=[$kind,$place['id']];foreach(EF as $k=>$label)$v[]=$k==='supplied'?dateval($a[$k]??''):($a[$k]??'');$insert->execute($v);$new=$insert->fetch(PDO::FETCH_ASSOC);$insert->closeCursor();$id=$new['id'];$new['kind']=$a['kind'];$new['place']=$place['name'];$new['category']=$place['category'];$audit->execute([$id,$actor,'Импорт актуального состояния',null,j($new)]);$db->exec('RELEASE SAVEPOINT item');$created++;$kindCache[$a['kind']]=$kind;$placeCache[$a['department']]=$place;foreach(['inventory','serial'] as $k){$value=identifier($a[$k]??'');if($value!=='')$known[$k.':'.$value][$id]=true;}
++ }catch(PDOException $e){$db->exec('ROLLBACK TO SAVEPOINT item');$db->exec('RELEASE SAVEPOINT item');if($e->getCode()!=='23505')throw $e;$issue='Конфликт номера оборудования';$id=null;}}}
++ foreach($idx as $i){$link=(!$issue||$issue==='История связана; проверьте актуальность существующей карточки')?$id:($repair?$old[$i]['equipment_id']:null);if($link)$linked++;if($issue)$issues++;$vals=[j($all[$i]),$link,$issue];if($repair)$vals[]=$old[$i]['id'];$rawStmt->execute($vals);if(++$done%1000===0)$progress('Обработано '.$done.' / '.$total,$done,$total);}
++ }
++ if($max>0)q("SELECT setval(pg_get_serial_sequence('invoices','id'), GREATEST(?,COALESCE((SELECT max(id) FROM invoices),1),(SELECT last_value FROM invoices_id_seq)), true)",[$max]);
++ $db->commit();
++ }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
++ $result='Готово. Исходных строк: '.$total.'; новых карточек: '.$created.'; связанных строк: '.$linked.'; строк на проверке: '.$issues;$progress($result,$total,$total);return $result;
++}
+--- /dev/null
++++ b/migrate.sql
+@@ -0,0 +1,10 @@
++BEGIN;
++ALTER TABLE equipment ADD COLUMN IF NOT EXISTS pc_number text NOT NULL DEFAULT '';
++ALTER TABLE equipment ADD COLUMN IF NOT EXISTS duplicate text NOT NULL DEFAULT '';
++UPDATE equipment SET pc_number='' WHERE pc_number IS NULL;
++UPDATE equipment SET duplicate='' WHERE duplicate IS NULL;
++ALTER TABLE equipment ALTER COLUMN pc_number SET DEFAULT '', ALTER COLUMN pc_number SET NOT NULL, ALTER COLUMN duplicate SET DEFAULT '', ALTER COLUMN duplicate SET NOT NULL;
++CREATE INDEX IF NOT EXISTS legacy_equipment_idx ON legacy_rows(equipment_id);
++CREATE TABLE IF NOT EXISTS import_jobs(token text PRIMARY KEY,user_id bigint NOT NULL REFERENCES users(id),mode text NOT NULL CHECK(mode IN ('new','repair','preview')),state text NOT NULL CHECK(state IN ('running','done','error','unknown')),message text NOT NULL DEFAULT '',processed integer NOT NULL DEFAULT 0,total integer NOT NULL DEFAULT 0,created timestamptz NOT NULL DEFAULT now(),updated timestamptz NOT NULL DEFAULT now());
++CREATE INDEX IF NOT EXISTS import_jobs_user_idx ON import_jobs(user_id,created DESC);
++COMMIT;
+--- a/pool.conf
++++ b/pool.conf
+@@ -11,3 +11,5 @@
+ php_admin_flag[display_errors] = off
+ php_admin_flag[log_errors] = on
+ php_admin_value[session.save_path] = /var/lib/svt2/sessions
++php_admin_value[upload_max_filesize] = 100M
++php_admin_value[post_max_size] = 105M
+--- /dev/null
++++ b/public/bulk.js
+@@ -0,0 +1 @@
++(function(){var all=document.getElementById('select-all'),items=Array.prototype.slice.call(document.querySelectorAll('.select-item')),count=document.getElementById('selection-count');if(!all)return;function update(){var n=items.filter(function(x){return x.checked;}).length;count.textContent='Выбрано: '+n;all.checked=n>0&&n===items.length;all.indeterminate=n>0&&n<items.length;}all.onchange=function(){items.forEach(function(x){x.checked=all.checked;});update();};items.forEach(function(x){x.onchange=update;});update();})();
+--- /dev/null
++++ b/public/import.js
+@@ -0,0 +1,9 @@
++(function(){'use strict';
++var form=document.getElementById('import-form'), status=document.getElementById('import-status'), bar=document.getElementById('import-progress'), button=document.getElementById('import-submit'), token=form.elements.token.value, active=false, interval=null, request=null;
++function text(s){status.textContent=s;}
++function update(r){if(r.error){text(r.error);return;}if(r.state==='pending')return;if(r.total>0){bar.max=Number(r.total);bar.value=Number(r.processed);}else if(r.state==='running'){bar.removeAttribute('value');}else{bar.max=1;bar.value=r.state==='done'?1:0;}text(r.message+(r.state==='running'&&Number(r.age)>120?' · Нет обновления более 2 минут; проверьте журнал и состояние задания.':''));if(r.state==='done'||r.state==='error'||r.state==='unknown'){active=false;clearInterval(interval);button.disabled=false;button.textContent='Новая загрузка (обновите страницу)';button.onclick=function(e){e.preventDefault();window.location.href='?page=import';};}}
++function poll(){if(request)return;var x=new XMLHttpRequest();request=x;x.open('GET','?api=import_job&token='+encodeURIComponent(token),true);x.onload=function(){request=null;try{update(JSON.parse(x.responseText));}catch(e){if(active)text('Не удалось прочитать состояние. Попробуйте обновить страницу.');}};x.onerror=function(){request=null;};x.send();}
++function watch(){if(interval)clearInterval(interval);active=true;interval=setInterval(poll,1200);poll();}
++form.addEventListener('submit',function(e){e.preventDefault();if(active)return;var mode=form.elements.mode.value;if(mode==='repair'&&!window.confirm('Пересобрать историю без удаления существующих карточек?'))return;button.disabled=true;bar.removeAttribute('value');text('Загрузка файла…');var payload=new FormData(form),x=new XMLHttpRequest();x.open('POST','?page=import',true);x.upload.onprogress=function(ev){if(ev.lengthComputable){bar.max=ev.total;bar.value=ev.loaded;text('Загрузка файла: '+Math.round(ev.loaded/ev.total*100)+'%');}};x.upload.onload=function(){bar.removeAttribute('value');text('Файл передан. Проверка и обработка…');watch();};x.onload=function(){try{var r=JSON.parse(x.responseText);if(r.error){clearInterval(interval);active=false;button.disabled=false;text(r.error);bar.max=1;bar.value=0;}else{watch();}}catch(e){text('Ответ сервера не получен. Проверяем состояние задания…');watch();}};x.onerror=function(){text('Связь прервалась. Проверяем состояние задания…');watch();};active=true;window.history.replaceState(null,'','?page=import&job='+encodeURIComponent(token));x.send(payload);});
++var resume=form.getAttribute('data-resume');if(resume){token=resume;button.disabled=true;bar.removeAttribute('value');watch();}
++})();
+--- a/public/index.php
++++ b/public/index.php
+@@ -1,5 +1,6 @@
+ <?php
+ require dirname(__DIR__).'/common.php';
++require_once dirname(__DIR__).'/importer.php';
+ session_set_cookie_params(0,'/svt2/','',!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off',true);session_start();header('X-Content-Type-Options: nosniff');header('X-Frame-Options: DENY');
+ if(empty($_SESSION['csrf']))$_SESSION['csrf']=bin2hex(random_bytes(32));
+ function csrf(){echo '<input type="hidden" name="csrf" value="'.h($_SESSION['csrf']).'">';}
+@@ -13,6 +14,8 @@
+ function hidden($k,$v){echo '<input type="hidden" name="'.h($k).'" value="'.h($v).'">';}
+ function tab($headers,$data){echo '<div class="scroll"><table><thead><tr>';foreach($headers as $x)echo '<th>'.h($x).'</th>';echo '</tr></thead><tbody>';foreach($data as $r){echo '<tr>';foreach($r as $x)echo '<td>'.h($x).'</td>';echo '</tr>';}echo '</tbody></table></div>';}
+ $me=isset($_SESSION['uid'])?one('SELECT * FROM users WHERE id=? AND active',[$_SESSION['uid']]):null;$error='';$page=g('page','equipment');
++if(g('api')==='import_job'){require dirname(__DIR__).'/web_import.php';import_status();exit;}
++if($_SERVER['REQUEST_METHOD']==='POST'&&$page==='import'){require dirname(__DIR__).'/web_import.php';run_web_import();exit;}
+ if(g('api')==='equipment'){
+  header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+  if(!$me||$me['role']==='viewer'){http_response_code(403);echo j(['error'=>'Войдите как оператор']);exit;}
+@@ -36,21 +39,23 @@
+ elseif($act==='dict'){need('admin');$t=p('table');if(!in_array($t,['kinds','places','movements'],true))fail('Справочник не найден');$id=p('id');$name=p('name');if(!$name)fail('Введите наименование');$a=['name'=>$name,'active'=>p('active')==='1'?'true':'false'];if($t==='places'){$a['category']=p('category');if($id){$old=one('SELECT * FROM places WHERE id=?',[$id]);if($old&&$old['category']!==$a['category']&&q('SELECT count(*) FROM equipment WHERE place_id=?',[$id])->fetchColumn()>0)fail('Нельзя менять категорию занятого места');}}if($t==='movements'){if(!array_key_exists(p('rule'),movement_rules()))fail('Выберите сценарий операции');list($a['src'],$a['dst'])=explode(':',p('rule'));}$keys=array_keys($a);$vals=array_values($a);if($id){$set=[];foreach($keys as $k)$set[]=$k.'=?';$vals[]=$id;q('UPDATE '.$t.' SET '.implode(',',$set).' WHERE id=?',$vals);}else q('INSERT INTO '.$t.'('.implode(',',$keys).') VALUES('.implode(',',array_fill(0,count($keys),'?')).')',$vals);eventlog(null,'Справочник '.$t,null,$a,actor());$target='?page=dict&t='.$t;}
+ elseif($act==='equipment'){need('write');$id=p('id');$old=$id?equipment($id,true):null;if($old&&($old['archived']||(string)$old['version']!==p('version')))fail('Карточка изменена или архивирована. Обновите страницу');$a=[];foreach(EF as $k=>$v)$a[$k]=p($k);if($a['supplied']==='')$a['supplied']=null;if(!$a['inventory']&&!$a['serial'])fail('Нужен инвентарный или серийный номер');$a['kind_id']=p('kind_id');if(!$old)$a['place_id']=p('place_id');if(!one('SELECT id FROM kinds WHERE id=? AND active',[$a['kind_id']])&&(!$old||$a['kind_id']!=$old['kind_id']))fail('Выберите тип');if(!$old&&!one('SELECT id FROM places WHERE id=? AND active',[$a['place_id']]))fail('Выберите место');$keys=array_keys($a);$vals=array_values($a);if($old){$set=[];foreach($keys as $k)$set[]=$k.'=?';$vals[]=$id;q('UPDATE equipment SET '.implode(',',$set).',version=version+1 WHERE id=?',$vals);}else $id=q('INSERT INTO equipment('.implode(',',$keys).') VALUES('.implode(',',array_fill(0,count($keys),'?')).') RETURNING id',$vals)->fetchColumn();eventlog($id,$old?'Редактирование':'Создание',$old,equipment($id),actor());$target='?page=card&id='.$id;}
+ elseif($act==='archive'){need('admin');$id=p('id');$old=equipment($id,true);if($old['category']==='department')fail('Сначала верните оборудование со стороны подразделения');if((string)$old['version']!==p('version'))fail('Обновите карточку');q('UPDATE equipment SET archived=true,version=version+1 WHERE id=?',[$id]);eventlog($id,'Архивирование',$old,equipment($id),actor());$target='?page=card&id='.$id;}
++elseif($act==='bulk'){need('write');$selection=isset($_POST['selected'])&&is_array($_POST['selected'])?$_POST['selected']:[];if(!$selection||count($selection)>500)fail('Выберите записи');$ids=[];foreach($selection as $item){if(!is_string($item)||!preg_match('/^([1-9][0-9]*):([0-9]+)$/D',$item,$parts))fail('Некорректный ID или версия');$ids[(int)$parts[1]]=$parts[2];}ksort($ids);$op=p('operation');if($op==='move'&&count($ids)>6)fail('В одной накладной не более 6 позиций');if($op!=='move')need('admin');if(!in_array($op,['move','archive','restore'],true))fail('Неизвестная операция');$draft=[];foreach($ids as $id=>$version){$e=equipment($id,true);if((string)$e['version']!==(string)$version)fail('Карточка изменилась: #'.$id);if($op==='move'){if($e['archived'])fail('Карточка в архиве');$draft[]=['id'=>$id,'version'=>$e['version']];continue;}if($op==='archive'&&($e['archived']||$e['category']==='department'))fail('Для архивирования верните технику из подразделения: #'.$id);if($op==='restore'&&!$e['archived'])fail('Карточка уже активна');q('UPDATE equipment SET archived=?,version=version+1 WHERE id=?',[$op==='archive'?'true':'false',$id]);eventlog($id,$op==='archive'?'Архивирование':'Восстановление',$e,equipment($id),actor());}if($op==='move'){$_SESSION['bulk_draft']=$draft;$target='?page=move';}else $target='?page=equipment&archived='.($op==='restore'?'1':'0');}
+ elseif($act==='move'){need('write');$lines=isset($_POST['lines'])&&is_array($_POST['lines'])?$_POST['lines']:[];$selected=[];foreach($lines as $line){if(!is_array($line)||empty($line['id']))fail('В накладной есть незаполненная позиция');$id=(int)$line['id'];if(isset($selected[$id]))fail('Оборудование повторяется в накладной');$selected[$id]=$line;}if(!$selected||count($selected)>6)fail('Выберите от 1 до 6 позиций');ksort($selected);$snap=[];$changes=[];foreach($selected as $id=>$line){$e=equipment($id,true);if((string)$e['version']!==(string)($line['version']??''))fail('Карточка изменилась, сформируйте накладную заново');$m=one('SELECT * FROM movements WHERE id=? FOR SHARE',[$line['movement']??0]);$d=one('SELECT * FROM places WHERE id=? FOR SHARE',[$line['dest']??0]);if(!allowed($e,$m,$d))fail('Недопустимое перемещение: '.$e['inventory'].' / '.$e['serial']);$login=trim((string)($line['login']??''));$person=trim((string)($line['person']??''));$loc=trim((string)($line['location']??''));if($d['category']!=='department'){if($m['dst']!=='same')$login=$person=$loc='';}elseif($m['dst']!=='same'&&($person===''&&$login===''))fail('Для выдачи или переноса укажите ФИО либо логин получателя');q('UPDATE equipment SET place_id=?,login=?,person=?,location=?,version=version+1 WHERE id=?',[$d['id'],$login,$person,$loc,$id]);$after=equipment($id);$snap[]=['movement'=>$m['name'],'source'=>$e['place'],'dest'=>$d['name'],'kind'=>$e['kind'],'model'=>$e['model'],'inventory'=>$e['inventory'],'serial'=>$e['serial'],'login'=>$login];$changes[]=[$id,$e,$after,$m['name']];}$invoice=q('INSERT INTO invoices(actor,responsible,recipient,kit,note,items) VALUES(?,?,?,?,?,?) RETURNING id',[actor(),$me['position'].' '.$me['fullname'],'',p('kit'),p('note'),j($snap)])->fetchColumn();foreach($changes as $x)eventlog($x[0],$x[3],$x[1],$x[2],actor(),$invoice);$target='?page=print&id='.$invoice;}
+-else fail('Неизвестное действие');$db->commit();$_SESSION['flash']='Изменения сохранены';redirect($target);
++else fail('Неизвестное действие');$db->commit();$_SESSION['flash']=($act==='bulk'&&p('operation')==='move')?'Черновик накладной сформирован. Перемещение ещё не проведено.':'Изменения сохранены';redirect($target);
+ }catch(Throwable $ex){if($db->inTransaction())$db->rollBack();if($ex instanceof PDOException){error_log($ex->getMessage());$error=$ex->getCode()==='23505'?'Дублирующее значение: проверьте номер или название.':'Ошибка базы данных. Подробности в журнале сервера.';}else $error=$ex->getMessage();}
+-?><!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>СВТ · Учёт оборудования</title><link rel="stylesheet" href="style.css?v=22"></head><body><header><strong>СВТ / Учёт оборудования</strong><?php if($me){echo '<span>'.h($me['fullname']).' · '.h($me['role']).' ';startform('logout');echo '<button class="secondary">Выйти</button></form></span>';}?></header><?php if($me):?><nav><a href="?">Оборудование</a><a href="?page=move">Накладная</a><a href="?page=invoices">Архив накладных</a><a href="?page=events">Журнал</a><a href="?page=legacy">Импортированные записи</a><?php if($me['role']==='admin'):?><a href="?page=users">Пользователи</a><a href="?page=dict&t=kinds">Справочники</a><?php endif;?></nav><?php endif;?><main><?php if($error)echo '<div class="error">'.h($error).'</div>';if(isset($_SESSION['flash'])){echo '<div class="success noprint">'.h($_SESSION['flash']).'</div>';unset($_SESSION['flash']);}if(!$me){echo '<section class="login"><h1>Вход в систему</h1>';startform('login');field('login','Логин');field('password','Пароль','','password');echo '<div class="actions"><button>Войти</button></div></form></section>';exit('</main></body></html>');}
++?><!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>СВТ · Учёт оборудования</title><link rel="stylesheet" href="style.css?v=23"></head><body><header><strong>СВТ / Учёт оборудования</strong><?php if($me){echo '<span>'.h($me['fullname']).' · '.h($me['role']).' ';startform('logout');echo '<button class="secondary">Выйти</button></form></span>';}?></header><?php if($me):?><nav><a href="?">Оборудование</a><a href="?page=move">Накладная</a><a href="?page=invoices">Архив накладных</a><a href="?page=events">Журнал</a><a href="?page=legacy">Импортированные записи</a><a href="?page=legacy&issues=1">На проверке</a><?php if($me['role']==='admin'):?><a href="?page=import">Импорт</a><a href="?page=users">Пользователи</a><a href="?page=dict&t=kinds">Справочники</a><?php endif;?></nav><?php endif;?><main><?php if($error)echo '<div class="error">'.h($error).'</div>';if(isset($_SESSION['flash'])){echo '<div class="success noprint">'.h($_SESSION['flash']).'</div>';unset($_SESSION['flash']);}if(!$me){echo '<section class="login"><h1>Вход в систему</h1>';startform('login');field('login','Логин');field('password','Пароль','','password');echo '<div class="actions"><button>Войти</button></div></form></section>';exit('</main></body></html>');}
+ try{
+-if($page==='equipment'){$where=['NOT e.archived'];$args=[];$search=trim(g('q'));if($search!==''){$where[]="concat_ws(' ',e.inventory,e.serial,e.model,e.person,e.login,e.location,e.note) ILIKE ?";$args[]='%'.$search.'%';}foreach(['kind'=>'e.kind_id','place'=>'e.place_id','category'=>'l.category','present'=>'e.present','balance'=>'e.balance'] as $key=>$col){if(g($key)!==''){$where[]=$col.'=?';$args[]=g($key);}}if(g('archived')==='1')$where[0]='e.archived';$base=' FROM equipment e JOIN kinds k ON k.id=e.kind_id JOIN places l ON l.id=e.place_id WHERE '.implode(' AND ',$where);$count=(int)q('SELECT count(*)'.$base,$args)->fetchColumn();$n=max(1,min((int)ceil($count/50),max(1,(int)g('n','1'))));echo '<h1>Оборудование</h1><section><form method="get"><div class="grid">';field('q','Поиск по номеру, модели, сотруднику',$search);selectbox('kind','Тип',opts('kinds',false),g('kind'),true);selectbox('place','Место',opts('places',false),g('place'),true);selectbox('category','Статус',array_intersect_key(CAT,array_flip(['warehouse','reserve','department'])),g('category'),true);field('present','Наличие',g('present'));field('balance','Баланс',g('balance'));selectbox('archived','Карточки',['0'=>'Действующие','1'=>'Архив'],g('archived','0'));echo '</div><div class="actions"><button>Найти</button><a class="btn secondary" href="?">Сбросить</a>';if($me['role']!=='viewer')echo '<a class="btn" href="?page=edit">Добавить оборудование</a>';echo '</div></form></section><p class="muted">Найдено: '.$count.' · Страница '.$n.'</p><section class="scroll"><table><tr><th>Инв. номер</th><th>Серийный №</th><th>Тип / модель</th><th>Место / статус</th><th>Пользователь</th><th>Кабинет</th></tr>';foreach(rows('SELECT e.*,k.name AS kind,l.name AS place,l.category'.$base.' ORDER BY e.id DESC LIMIT 50 OFFSET '.(($n-1)*50),$args) as $r){echo '<tr><td><a href="?page=card&id='.$r['id'].'">'.h($r['inventory']?:'Карточка #'.$r['id']).'</a></td><td>'.h($r['serial']).'</td><td>'.h($r['kind']).'<br><span class="muted">'.h($r['model']).'</span></td><td>'.h($r['place']).'<br><span class="tag">'.h(CAT[$r['category']]).'</span></td><td>'.h($r['person']).'<br>'.h($r['login']).'</td><td>'.h($r['location']).'</td></tr>';}echo '</table></section><div class="actions">';foreach([-1=>'Назад',1=>'Вперёд'] as $delta=>$label){if($n+$delta>=1&&$n+$delta<=ceil($count/50)){ $params=$_GET;$params['n']=$n+$delta;echo '<a class="btn secondary" href="?'.h(http_build_query($params)).'">'.$label.'</a>';}}echo '</div>';}
+-elseif($page==='edit'||$page==='card'){$id=g('id');$e=$id?equipment($id):[];echo '<h1>'.($id?'Карточка оборудования #'.h($id):'Новое оборудование').'</h1>';if($page==='edit'){need('write');echo '<section>';startform('equipment');hidden('id',$id);hidden('version',$e['version']??'');echo '<div class="grid">';selectbox('kind_id','Тип оборудования',opts('kinds',false),$e['kind_id']??'',true);if(!$id)selectbox('place_id','Начальное место',opts('places'),'',true);foreach(EF as $k=>$label)field($k,$label,$e[$k]??'',$k==='supplied'?'date':'text');echo '</div><div class="actions"><button>Сохранить</button><a href="?">Отмена</a></div></form></section>';}else{echo '<section><h2>'.h($e['kind']).' · '.h($e['model']).'</h2><p>'.h($e['place']).' / '.h(CAT[$e['category']]).($e['archived']?' · Архив':'').'</p><div class="grid">';foreach(EF as $k=>$label)echo '<div><span class="muted">'.h($label).'</span><br>'.h($e[$k]).'</div>';echo '</div><div class="actions">';if(!$e['archived']&&$me['role']!=='viewer')echo '<a class="btn" href="?page=edit&id='.$id.'">Редактировать</a><a class="btn secondary" href="?page=move&e='.$id.'">Переместить</a>';if(!$e['archived']&&$me['role']==='admin'){startform('archive');hidden('id',$id);hidden('version',$e['version']);echo '<button class="danger" onclick="return confirm(\'Архивировать карточку?\')">В архив</button></form>';}echo '</div></section><h2>История оборудования</h2>';foreach(rows('SELECT * FROM events WHERE equipment_id=? ORDER BY id DESC',[$id]) as $r){echo '<section><strong>'.h($r['action']).'</strong> · '.h($r['created']).' · '.h($r['actor']);if($r['invoice_id'])echo ' · <a href="?page=print&id='.$r['invoice_id'].'">Накладная №'.$r['invoice_id'].'</a>'; $before=json_decode($r['before_data']??'{}',true)?:[];$after=json_decode($r['after_data']??'{}',true)?:[];$diff=[];foreach(EF+['place'=>'Место','kind'=>'Тип','archived'=>'Архив'] as $k=>$label)if(($before[$k]??null)!==($after[$k]??null))$diff[]=[$label,$before[$k]??'—',$after[$k]??'—'];tab(['Поле','Было','Стало'],$diff);echo '</section>';}}}
++if($page==='equipment'){$where=['NOT e.archived'];$args=[];$search=trim(g('q'));if($search!==''){$where[]="concat_ws(' ',e.inventory,e.serial,e.model,e.person,e.login,e.location,e.note,e.pc_number) ILIKE ?";$args[]='%'.$search.'%';}foreach(['kind'=>'e.kind_id','place'=>'e.place_id','category'=>'l.category','present'=>'e.present','balance'=>'e.balance'] as $key=>$col){if(g($key)!==''){$where[]=$col.'=?';$args[]=g($key);}}if(g('archived')==='1')$where[0]='e.archived';$base=' FROM equipment e JOIN kinds k ON k.id=e.kind_id JOIN places l ON l.id=e.place_id WHERE '.implode(' AND ',$where);$count=(int)q('SELECT count(*)'.$base,$args)->fetchColumn();$limit=(int)g('limit','50');if(!in_array($limit,[50,100,200,500],true))$limit=50;$pages=max(1,(int)ceil($count/$limit));$n=max(1,min($pages,max(1,(int)g('n','1'))));echo '<h1>Оборудование</h1><section><form method="get"><div class="grid">';field('q','Поиск по номеру, модели, сотруднику',$search);selectbox('kind','Тип',opts('kinds',false),g('kind'),true);selectbox('place','Место',opts('places',false),g('place'),true);selectbox('category','Статус',array_intersect_key(CAT,array_flip(['warehouse','reserve','department'])),g('category'),true);field('present','Наличие',g('present'));field('balance','Принадлежность',g('balance'));selectbox('limit','Записей на странице',[50=>'50',100=>'100',200=>'200',500=>'500'],$limit);selectbox('archived','Карточки',['0'=>'Действующие','1'=>'Архив'],g('archived','0'));echo '</div><div class="actions"><button>Найти</button><a class="btn secondary" href="?">Сбросить</a>';if($me['role']!=='viewer')echo '<a class="btn" href="?page=edit">Добавить оборудование</a>';echo '</div></form></section><p class="muted">Найдено: '.$count.' · Страница '.$n.' из '.$pages.'</p>';$bulk=$me['role']!=='viewer';if($bulk){startform('bulk');echo '<div class="actions"><span id="selection-count">Выбрано: 0</span>';if(g('archived')!=='1')echo '<button name="operation" value="move">Переместить (до 6)</button>';if($me['role']==='admin')echo '<button name="operation" value="'.(g('archived')==='1'?'restore':'archive').'" onclick="return confirm(&quot;Подтвердить операцию над выбранными карточками?&quot;)">'.(g('archived')==='1'?'Восстановить':'В архив').'</button>';echo '</div>';}echo '<section class="scroll"><table><tr>'.($bulk?'<th><input type="checkbox" id="select-all" aria-label="Выбрать страницу"></th>':'').'<th>Инв. номер</th><th>Серийный №</th><th>Тип / модель</th><th>Место / статус</th><th>Пользователь</th><th>Кабинет</th><th>№ ПК</th></tr>';foreach(rows('SELECT e.*,k.name AS kind,l.name AS place,l.category'.$base.' ORDER BY e.id DESC LIMIT '.$limit.' OFFSET '.(($n-1)*$limit),$args) as $r){echo '<tr>';if($bulk){echo '<td><input class="select-item" type="checkbox" name="selected[]" value="'.$r['id'].':'.$r['version'].'" aria-label="Выбрать карточку"></td>';}echo '<td><a href="?page=card&id='.$r['id'].'">'.h($r['inventory']?:'Карточка #'.$r['id']).'</a></td><td>'.h($r['serial']).'</td><td>'.h($r['kind']).'<br><span class="muted">'.h($r['model']).'</span></td><td>'.h($r['place']).'<br><span class="tag">'.h(CAT[$r['category']]).'</span></td><td>'.h($r['person']).'<br>'.h($r['login']).'</td><td>'.h($r['location']).'</td><td>'.h($r['pc_number']).'</td></tr>';}echo '</table></section>';if($bulk)echo '</form><script src="bulk.js?v=23"></script>';echo '<div class="actions pagination">';$links=array_unique(array_merge([1],range(max(1,$n-3),min($pages,$n+3)),[$pages]));$prev=0;foreach($links as $pn){if($prev&&$pn>$prev+1)echo '<span>…</span>';$params=$_GET;$params['n']=$pn;echo '<a class="btn '.($pn===$n?'':'secondary').'" href="?'.h(http_build_query($params)).'">'.$pn.'</a>';$prev=$pn;}echo '</div>';}
++elseif($page==='edit'||$page==='card'){$id=g('id');$e=$id?equipment($id):[];echo '<h1>'.($id?'Карточка оборудования #'.h($id):'Новое оборудование').'</h1>';if($page==='edit'){need('write');echo '<section>';startform('equipment');hidden('id',$id);hidden('version',$e['version']??'');echo '<div class="grid">';selectbox('kind_id','Тип оборудования',opts('kinds',false),$e['kind_id']??'',true);if(!$id)selectbox('place_id','Начальное место',opts('places'),'',true);foreach(EF as $k=>$label)field($k,$label,$e[$k]??'',$k==='supplied'?'date':'text');echo '</div><div class="actions"><button>Сохранить</button><a href="?">Отмена</a></div></form></section>';}else{echo '<section><h2>'.h($e['kind']).' · '.h($e['model']).'</h2><p>'.h($e['place']).' / '.h(CAT[$e['category']]).($e['archived']?' · Архив':'').'</p><div class="grid">';foreach(EF as $k=>$label)echo '<div><span class="muted">'.h($label).'</span><br>'.h($e[$k]).'</div>';echo '</div><div class="actions">';if(!$e['archived']&&$me['role']!=='viewer')echo '<a class="btn" href="?page=edit&id='.$id.'">Редактировать</a><a class="btn secondary" href="?page=move&e='.$id.'">Переместить</a>';if(!$e['archived']&&$me['role']==='admin'){startform('archive');hidden('id',$id);hidden('version',$e['version']);echo '<button class="danger" onclick="return confirm(\'Архивировать карточку?\')">В архив</button></form>';}echo '</div></section><h2>История оборудования</h2>';foreach(rows('SELECT * FROM events WHERE equipment_id=? ORDER BY id DESC',[$id]) as $r){echo '<section><strong>'.h($r['action']).'</strong> · '.h($r['created']).' · '.h($r['actor']);if($r['invoice_id'])echo ' · <a href="?page=print&id='.$r['invoice_id'].'">Накладная №'.$r['invoice_id'].'</a>'; $before=json_decode($r['before_data']??'{}',true)?:[];$after=json_decode($r['after_data']??'{}',true)?:[];$diff=[];foreach(EF+['place'=>'Место','kind'=>'Тип','archived'=>'Архив'] as $k=>$label)if(($before[$k]??null)!==($after[$k]??null))$diff[]=[$label,$before[$k]??'—',$after[$k]??'—'];tab(['Поле','Было','Стало'],$diff);echo '</section>';}echo '<h2>История из Excel</h2>'; $history=[];foreach(rows('SELECT id,raw,issue FROM legacy_rows WHERE equipment_id=? ORDER BY id DESC',[$id]) as $r){$a=json_decode($r['raw'],true);$history[]=['id'=>$r['id'],'date'=>dateval($a['moved']??'')??'','raw'=>$a,'issue'=>$r['issue']];}usort($history,function($a,$b){return strcmp($b['date'],$a['date'])?:($b['id']<=>$a['id']);});echo '<section class="scroll"><table><tr><th>Строка</th><th>Дата</th><th>Накладная</th><th>Операция</th><th>Откуда</th><th>Куда</th><th>Ответственный</th><th>Проверка</th></tr>';foreach($history as $r){$a=$r['raw'];echo '<tr><td><a href="?page=legacyrow&id='.$r['id'].'">'.$r['id'].'</a></td>';foreach(['moved','invoice','movement','source','department','operator'] as $k)echo '<td>'.h($a[$k]??'').'</td>';echo '<td>'.h($r['issue']??'').'</td></tr>';}echo '</table></section>';}}
+ elseif($page==='users'){need('admin');echo '<h1>Пользователи системы</h1><section><a class="btn" href="?page=user">Создать пользователя</a></section><section><table><tr><th>Логин</th><th>ФИО</th><th>Должность</th><th>Роль</th><th>Статус</th></tr>';foreach(rows('SELECT * FROM users ORDER BY login') as $r)echo '<tr><td><a href="?page=user&id='.$r['id'].'">'.h($r['login']).'</a></td><td>'.h($r['fullname']).'</td><td>'.h($r['position']).'</td><td>'.h($r['role']).'</td><td>'.($r['active']?'Активен':'Отключён').'</td></tr>';echo '</table></section>';}
+ elseif($page==='user'){need('admin');$id=g('id');$r=$id?one('SELECT * FROM users WHERE id=?',[$id]):[];echo '<h1>Учётная запись</h1><section>';startform('user');hidden('id',$id);echo '<div class="grid">';field('login','Логин',$r['login']??'');field('fullname','ФИО',$r['fullname']??'');field('position','Должность',$r['position']??'');field('password','Новый пароль (пусто — без изменений)','','password');selectbox('role','Роль',['admin'=>'Администратор','operator'=>'Оператор','viewer'=>'Наблюдатель'],$r['role']??'operator');selectbox('active','Статус',['1'=>'Активен','0'=>'Удалён / отключён'],!isset($r['active'])||$r['active']?'1':'0');echo '</div><div class="actions"><button>Сохранить</button><a href="?page=users">Назад</a></div></form></section>';}
+ elseif($page==='dict'){need('admin');$t=g('t','kinds');if(!in_array($t,['kinds','places','movements'],true))fail('Неизвестный справочник');echo '<h1>Справочники</h1><div class="actions"><a class="btn secondary" href="?page=dict&t=kinds">Типы оборудования</a><a class="btn secondary" href="?page=dict&t=places">Места хранения</a><a class="btn secondary" href="?page=dict&t=movements">Типы перемещений</a></div><section><table><tr><th>Название</th><th>Правило / категория</th><th>Статус</th></tr>';foreach(rows('SELECT * FROM '.$t.' ORDER BY name') as $r)echo '<tr><td><a href="?page=dict&t='.$t.'&id='.$r['id'].'">'.h($r['name']).'</a></td><td>'.h(isset($r['category'])?CAT[$r['category']]:(isset($r['src'])?CAT[$r['src']].' → '.CAT[$r['dst']]:'')).'</td><td>'.($r['active']?'Активен':'Архив').'</td></tr>';echo '</table></section>';$id=g('id');$r=$id?one('SELECT * FROM '.$t.' WHERE id=?',[$id]):[];echo '<section><h2>'.($id?'Редактирование':'Добавление').'</h2>';startform('dict');hidden('table',$t);hidden('id',$id);echo '<div class="grid">';field('name','Название',$r['name']??'');if($t==='places')selectbox('category','Категория',array_slice(CAT,0,3,true),$r['category']??'');if($t==='movements'){echo '<p class="muted rule-help">Правило определяет, когда операция доступна. Например, выдача со склада невозможна для уже выданной техники. Выберите готовый сценарий.</p>'; $rules=movement_rules();$choices=[];foreach($rules as $key=>$label)$choices[$key]=$label;selectbox('rule','Сценарий операции',$choices,isset($r['src'])?$r['src'].':'.$r['dst']:'',true);}selectbox('active','Статус',['1'=>'Активен','0'=>'Удалён / архив'],!isset($r['active'])||$r['active']?'1':'0');echo '</div><div class="actions"><button>Сохранить</button><a href="?page=dict&t='.$t.'">Новая запись</a></div></form></section>';}
+ elseif($page==='move'){need('write');$ms=rows('SELECT * FROM movements WHERE active ORDER BY name');$ds=rows('SELECT * FROM places WHERE active ORDER BY name');$ks=rows('SELECT id,name FROM kinds ORDER BY name');echo '<div class="invoice-head"><div><h1>Новая накладная</h1><p class="muted">Добавьте технику, укажите перемещение и проведите накладную.</p></div><a href="?page=invoices">Архив накладных</a></div>';if(!$ms||!$ds)echo '<div class="error">Настройте активные места хранения и типы перемещений в справочниках.</div>';startform('move');echo '<div id="invoice-workspace"><section class="picker"><h2>1. Добавить оборудование</h2><div class="picker-grid"><label>Поиск по номеру, модели, ФИО<input id="equipment-search" autocomplete="off" placeholder="Например, TEST-0001"></label><label>Тип оборудования<select id="equipment-kind"><option value="">Все типы</option></select></label></div><p id="search-status" class="muted" role="status">Введите номер или выберите тип.</p><div id="search-results" class="search-results"></div></section><section><div class="section-head"><h2>2. Состав накладной</h2><span id="position-count" class="tag">0 из 6</span></div><div id="lines"></div><p id="empty-lines" class="muted">Пока нет позиций. Найдите оборудование выше и нажмите на результат.</p></section><section><h2>3. Дополнительно</h2><div class="grid"><label>Комплектация<textarea name="kit" rows="3" placeholder="Каждая позиция с новой строки">'.h(p('kit')).'</textarea></label><label>Примечание<textarea name="note" rows="3">'.h(p('note')).'</textarea></label></div><p class="muted">Ответственное лицо: '.h($me['position'].' '.$me['fullname']).'</p></section><div class="invoice-footer"><div id="validation" role="status" aria-live="polite"></div><button id="submit-move" type="submit">Провести и открыть печать</button></div><noscript>Для формы требуется JavaScript.</noscript></div></form>';
+-$draft=$error&&p('act')==='move'&&isset($_POST['lines'])&&is_array($_POST['lines'])?array_values($_POST['lines']):[];$data=json_encode([$ks,$ms,$ds,g('e'),$draft],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE);echo '<script id="move-data" type="application/json">'.$data.'</script><script src="move.js?v=22"></script>';}
++$draft=$error&&p('act')==='move'&&isset($_POST['lines'])&&is_array($_POST['lines'])?array_values($_POST['lines']):($_SESSION['bulk_draft']??[]);unset($_SESSION['bulk_draft']);$data=json_encode([$ks,$ms,$ds,g('e'),$draft],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE);echo '<script id="move-data" type="application/json">'.$data.'</script><script src="move.js?v=23"></script>';}
+ elseif($page==='invoices'){echo '<h1>Архив накладных</h1><section>'; $last=one('SELECT id FROM invoices ORDER BY id DESC LIMIT 1');if($last)echo '<a class="btn" href="?page=print&id='.$last['id'].'">Последняя накладная</a>';echo '<table><tr><th>Номер</th><th>Дата</th><th>Оператор</th></tr>';foreach(rows('SELECT id,created,actor,recipient FROM invoices ORDER BY id DESC LIMIT 200') as $r)echo '<tr><td><a href="?page=print&id='.$r['id'].'">№ '.$r['id'].'</a></td><td>'.h($r['created']).'</td><td>'.h($r['actor']).'</td></tr>';echo '</table></section>';}
+ elseif($page==='print'){$r=one('SELECT * FROM invoices WHERE id=?',[g('id')]);if(!$r)fail('Накладная не найдена');echo '<div class="actions noprint"><button onclick="window.print()">Печать</button><a href="?page=invoices">Архив</a><a href="?page=move">Новая накладная</a></div><section class="print"><h1>Накладная № '.h($r['id']).' от '.h(date('d.m.Y',strtotime($r['created']))).'</h1><p>на внутреннее перемещение средств вычислительной техники</p>';$data=[];foreach(json_decode($r['items'],true) as $x)$data[]=[$x['movement'],$x['source'],$x['dest'],$x['kind'],$x['model'],trim($x['inventory'].' / '.$x['serial'],' /'),$x['login']];while(count($data)<6)$data[]=array_fill(0,7,'');tab(['Тип перемещения','Откуда','Куда','Тип оборудования','Состав / модель','Инв. / серийный номер','Учётная запись'],$data);echo '<h2>Состав комплектации:</h2><p>'.nl2br(h($r['kit'])).'</p><h2>Примечание:</h2><p>'.nl2br(h($r['note'])).'</p><br><p>Ответственное лицо: '.h($r['responsible']).' __________________ / подпись</p><br><p>Представитель подразделения: __________________________________ / ______________<br><small>Должность, Ф.И.О. &nbsp; / &nbsp; подпись</small></p></section>';}
+ elseif($page==='events'){echo '<h1>Журнал действий</h1><section><table><tr><th>Дата</th><th>Кто</th><th>Операция</th><th>Оборудование</th></tr>';foreach(rows('SELECT * FROM events ORDER BY id DESC LIMIT 300') as $r)echo '<tr><td>'.h($r['created']).'</td><td>'.h($r['actor']).'</td><td>'.h($r['action']).'</td><td>'.($r['equipment_id']?'<a href="?page=card&id='.$r['equipment_id'].'">#'.$r['equipment_id'].'</a>':'—').'</td></tr>';echo '</table></section>';}
+-elseif($page==='legacy'){echo '<h1>Импортированные записи</h1><p>Исходные строки Excel сохраняются отдельно от карточек. Строки с конфликтами требуют ручной сверки.</p><section><form><input type="hidden" name="page" value="legacy"><label><input style="width:auto" type="checkbox" name="issues" value="1" '.(g('issues')?'checked':'').'> Только конфликты</label><button>Показать</button></form><table><tr><th>Строка</th><th>Инв. / серийный</th><th>Дата / операция</th><th>Подразделение</th><th>Результат</th></tr>';$n=max(1,(int)g('n','1'));foreach(rows('SELECT * FROM legacy_rows '.(g('issues')?'WHERE issue IS NOT NULL ':'').'ORDER BY id LIMIT 100 OFFSET '.(($n-1)*100)) as $r){$a=json_decode($r['raw'],true);echo '<tr><td><a href="?page=legacyrow&id='.$r['id'].'">'.$r['id'].'</a></td><td>'.h($a['inventory'].' / '.$a['serial']).'</td><td>'.h($a['moved'].' / '.$a['movement']).'</td><td>'.h($a['department']).'</td><td>'.h($r['issue']??'Связано').($r['equipment_id']?' · <a href="?page=card&id='.$r['equipment_id'].'">Карточка</a>':'').'</td></tr>';}echo '</table><div class="actions">';if($n>1)echo '<a href="?page=legacy&issues='.h(g('issues')).'&n='.($n-1).'">Назад</a>';echo '<a href="?page=legacy&issues='.h(g('issues')).'&n='.($n+1).'">Вперёд</a></div></section>';}
++elseif($page==='import'){need('admin');$resume=g('job');if($resume&&!one('SELECT token FROM import_jobs WHERE token=? AND user_id=?',[$resume,$me['id']]))$resume='';$token=bin2hex(random_bytes(16));echo '<h1>Импорт и пересборка истории</h1><section><p>CSV UTF-8 / Windows-1251 или XLSX. Поддерживаются 22 и 24 столбца. Строки истории сохраняются отдельно от актуальных карточек.</p><form id="import-form" data-resume="'.h($resume).'" method="post" enctype="multipart/form-data">';csrf();hidden('act','import_file');hidden('token',$token);selectbox('mode','Режим',['preview'=>'Предварительная проверка (без изменений учёта)','new'=>'Первичный импорт в пустой архив','repair'=>'Пересборка ранее импортированных строк'],'preview');echo '<label>Файл (необязателен при пересборке)<input type="file" name="file" accept=".csv,.xlsx"></label><p class="muted">Для пересборки можно выбрать исходный файл с 24 столбцами: первые 22 поля каждой записи должны совпадать с уже сохранённым архивом. Существующие рабочие карточки не перезаписываются.</p><div class="actions"><button id="import-submit">Запустить</button></div></form><progress id="import-progress" max="1" value="0" style="width:100%"></progress><p id="import-status" role="status" aria-live="polite">Выберите режим и файл.</p><noscript>Для индикатора прогресса нужен JavaScript. Можно использовать CLI import.php.</noscript><script src="import.js?v=23"></script></section><section><h2>Последние задания</h2><table><tr><th>Дата</th><th>Режим</th><th>Состояние / результат</th></tr>';foreach(rows('SELECT * FROM import_jobs WHERE user_id=? ORDER BY created DESC LIMIT 10',[$me['id']]) as $r)echo '<tr><td><a href="?page=import&job='.h($r['token']).'">'.h($r['created']).'</a></td><td>'.h(['new'=>'Первичный','repair'=>'Пересборка','preview'=>'Проверка'][$r['mode']]).'</td><td>'.h($r['state'].' · '.$r['message']).'</td></tr>';echo '</table></section>';}
++elseif($page==='legacy'){echo '<h1>Импортированные записи</h1><p>Все исходные строки Excel. Повторные перемещения связаны с актуальной карточкой; неоднозначные записи остаются на проверке.</p><section><form method="get"><input type="hidden" name="page" value="legacy"><div class="grid">';field('q','Инв. / серийный номер, ФИО',g('q'));echo '<label><input style="width:auto" type="checkbox" name="issues" value="1" '.(g('issues')?'checked':'').'> Только конфликты</label>';selectbox('limit','Записей на странице',[50=>'50',100=>'100',200=>'200',500=>'500'],g('limit','100'));echo '</div><button>Показать</button></form>';$where=[];$args=[];if(g('issues'))$where[]='issue IS NOT NULL';if(trim(g('q'))!==''){$where[]="concat_ws(' ',raw->>'inventory',raw->>'serial',raw->>'person',raw->>'login') ILIKE ?";$args[]='%'.trim(g('q')).'%';}$base=' FROM legacy_rows'.($where?' WHERE '.implode(' AND ',$where):'');$count=(int)q('SELECT count(*)'.$base,$args)->fetchColumn();$limit=(int)g('limit','100');if(!in_array($limit,[50,100,200,500],true))$limit=100;$pages=max(1,(int)ceil($count/$limit));$n=max(1,min($pages,(int)g('n','1')));echo '<p class="muted">Найдено: '.$count.' · Страница '.$n.' из '.$pages.'</p><div class="scroll"><table><tr><th>Строка</th><th>Инв. / серийный</th><th>Дата / операция</th><th>Подразделение</th><th>Результат</th></tr>';foreach(rows('SELECT *'.$base.' ORDER BY id LIMIT '.$limit.' OFFSET '.(($n-1)*$limit),$args) as $r){$a=json_decode($r['raw'],true);echo '<tr><td><a href="?page=legacyrow&id='.$r['id'].'">'.$r['id'].'</a></td><td>'.h(($a['inventory']??'').' / '.($a['serial']??'')).'</td><td>'.h(($a['moved']??'').' / '.($a['movement']??'')).'</td><td>'.h($a['department']??'').'</td><td>'.h($r['issue']??'Связано').($r['equipment_id']?' · <a href="?page=card&id='.$r['equipment_id'].'">Карточка</a>':'').'</td></tr>';}echo '</table></div><div class="actions pagination">';$links=array_unique(array_merge([1],range(max(1,$n-3),min($pages,$n+3)),[$pages]));$prev=0;foreach($links as $pn){if($prev&&$pn>$prev+1)echo '<span>…</span>';$params=$_GET;$params['n']=$pn;echo '<a class="btn '.($pn===$n?'':'secondary').'" href="?'.h(http_build_query($params)).'">'.$pn.'</a>';$prev=$pn;}echo '</div></section>';}
+ elseif($page==='legacyrow'){$r=one('SELECT * FROM legacy_rows WHERE id=?',[g('id')]);if(!$r)fail('Строка не найдена');$a=json_decode($r['raw'],true);echo '<h1>Исходная запись #'.h($r['id']).'</h1><section>';$data=[];foreach(F as $k=>$label)$data[]=[$label,$a[$k]??''];tab(['Поле','Значение'],$data);echo '</section>';}
+ else fail('Раздел не найден');}catch(Throwable $e){if($e instanceof PDOException){error_log($e->getMessage());echo '<div class="error">Ошибка базы данных</div>';}else echo '<div class="error">'.h($e->getMessage()).'</div>';}?></main></body></html>
+--- a/public/move.js
++++ b/public/move.js
+@@ -1,5 +1,5 @@
+ (function(){'use strict';
+-var data=JSON.parse(document.getElementById('move-data').textContent), kinds=data[0], moves=data[1], places=data[2], root=document.getElementById('lines'), search=document.getElementById('equipment-search'), kind=document.getElementById('equipment-kind'), results=document.getElementById('search-results'), status=document.getElementById('search-status'), submit=document.getElementById('submit-move'), form=submit.form, states=[], seq=0, timer, token=0, pending=0, last=[];
++var data=JSON.parse(document.getElementById('move-data').textContent), kinds=data[0], moves=data[1], places=data[2], root=document.getElementById('lines'), search=document.getElementById('equipment-search'), kind=document.getElementById('equipment-kind'), results=document.getElementById('search-results'), status=document.getElementById('search-status'), submit=document.getElementById('submit-move'), form=submit.form, states=[], seq=0, timer, token=0, pending=0, restoreFailed=false, last=[];
+ function el(tag,text,cls){var x=document.createElement(tag);if(text)x.textContent=text;if(cls)x.className=cls;return x;}
+ function find(a,id){return a.find(function(x){return String(x.id)===String(id);});}
+ function options(s,a,label,empty){s.textContent='';s.appendChild(new Option(empty||'Выберите…',''));a.forEach(function(x){s.appendChild(new Option(label(x),x.id));});}
+@@ -8,7 +8,7 @@
+ function dests(e,m){return places.filter(function(d){return m.dst==='same'?String(d.id)===String(e.place_id):d.category===m.dst&&String(d.id)!==String(e.place_id);});}
+ function validMoves(e){return moves.filter(function(m){return (m.src==='any'||m.src===e.category)&&dests(e,m).length;});}
+ function selected(id){return states.some(function(s){return String(s.e.id)===String(id);});}
+-function sync(){var errors=[];states.forEach(function(s,i){var msg=s.check();s.message.textContent=msg||'Готово';s.message.className=msg?'line-warning':'line-ready';if(msg)errors.push('Позиция '+(i+1)+': '+msg);});document.getElementById('position-count').textContent=states.length+' из 6';document.getElementById('empty-lines').hidden=states.length>0;document.getElementById('validation').textContent=pending?'Восстановление позиций…':!states.length?'Добавьте оборудование':errors.length?errors.join(' · '):'Готово к проведению: '+states.length;return !pending&&states.length>0&&!errors.length;}
++function sync(){var errors=[];states.forEach(function(s,i){var msg=s.check();s.message.textContent=msg||'Готово';s.message.className=msg?'line-warning':'line-ready';if(msg)errors.push('Позиция '+(i+1)+': '+msg);});document.getElementById('position-count').textContent=states.length+' из 6';document.getElementById('empty-lines').hidden=states.length>0;document.getElementById('validation').textContent=pending?'Восстановление позиций…':restoreFailed?'Не все позиции восстановлены. Откройте накладную заново.':!states.length?'Добавьте оборудование':errors.length?errors.join(' · '):'Готово к проведению: '+states.length;return !pending&&!restoreFailed&&states.length>0&&!errors.length;}
+ function render(items){results.textContent='';items.forEach(function(e){var b=button('',function(){add(e);search.value='';kind.value='';last=[];results.textContent='';status.textContent='Добавлено. Можно найти следующую позицию.';search.focus();});b.className='pick-result';b.appendChild(el('strong',(e.inventory||e.serial)+' · '+e.kind));b.appendChild(el('span',e.model||'Без модели'));b.appendChild(el('span',[e.place,e.person,e.serial].filter(Boolean).join(' · '),'muted'));b.appendChild(el('span',selected(e.id)?'Уже добавлено':states.length>=6?'Лимит 6 позиций':'+ Добавить','pick-action'));b.disabled=selected(e.id)||states.length>=6;results.appendChild(b);});}
+ function fetchItems(query,cb){var xhr=new XMLHttpRequest();xhr.open('GET','?api=equipment&'+query,true);xhr.onload=function(){try{var r=JSON.parse(xhr.responseText);if(xhr.status!==200||r.error)throw Error(r.error||'Ошибка сервера');cb(null,r);}catch(e){cb(e);}};xhr.onerror=function(){cb(Error('Нет связи с сервером'));};xhr.send();}
+ function run(enter){clearTimeout(timer);var t=++token,q=search.value.trim();if(!q&&!kind.value){results.textContent='';status.textContent='Введите номер или выберите тип.';return;}status.textContent='Поиск…';fetchItems('q='+encodeURIComponent(q)+'&kind='+encodeURIComponent(kind.value),function(err,r){if(t!==token)return;if(err){results.textContent='';status.textContent=err.message;return;}last=r.items;render(last);status.textContent=last.length?(r.more?'Первые 30 результатов. Уточните запрос.':'Найдено: '+last.length+' · нажмите на результат, чтобы добавить.'):'Ничего не найдено.';if(enter&&last.length===1&&!selected(last[0].id)&&states.length<6){add(last[0]);search.value='';kind.value='';last=[];results.textContent='';status.textContent='Добавлено. Можно найти следующую позицию.';}});}
+@@ -17,5 +17,5 @@
+ function changeMove(){var op=find(moves,m.value);options(d,op?dests(e,op):[],function(x){return x.name;});if(d.options.length===2)d.selectedIndex=1;changeDest();}
+ options(m,validMoves(e),function(x){return x.name;});if(m.options.length===2)m.selectedIndex=1;m.onchange=changeMove;d.onchange=changeDest;[person,login,loc].forEach(function(x){x.oninput=sync;});if(draft)m.value=draft.movement||'';changeMove();if(draft){d.value=draft.dest||'';person.value=draft.person||'';login.value=draft.login||'';loc.value=draft.location||'';changeDest();}sync();}
+ options(kind,kinds,function(x){return x.name;},'Все типы');search.oninput=function(){++token;last=[];results.textContent='';status.textContent='Поиск…';clearTimeout(timer);timer=setTimeout(function(){run(false);},250);};kind.onchange=function(){run(false);};search.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();run(true);}};form.addEventListener('submit',function(e){if(!sync()){e.preventDefault();document.getElementById('validation').scrollIntoView({block:'center'});return;}if(!window.confirm('Провести накладную на '+states.length+' позиций?')){e.preventDefault();return;}submit.disabled=true;submit.textContent='Проведение…';});
+-var drafts=data[4]||[];if(!drafts.length&&data[3])drafts=[{id:data[3]}];pending=drafts.length;function restore(i){if(i>=drafts.length){pending=0;sync();return;}var d=drafts[i];fetchItems('id='+encodeURIComponent(d.id),function(err,r){if(!err&&r.items.length){if(d.version!==undefined&&String(d.version)!==String(r.items[0].version)){status.textContent='Карточка #'+d.id+' изменилась. Найдите её снова и проверьте данные.';restore(i+1);return;}add(r.items[0],d.movement?d:null);}else status.textContent='Не удалось восстановить позицию #'+d.id+'. Найдите её повторно.';restore(i+1);});}restore(0);sync();
++var drafts=data[4]||[];if(!drafts.length&&data[3])drafts=[{id:data[3]}];pending=drafts.length;function restore(i){if(i>=drafts.length){pending=0;sync();return;}var d=drafts[i];fetchItems('id='+encodeURIComponent(d.id),function(err,r){if(!err&&r.items.length){if(d.version!==undefined&&String(d.version)!==String(r.items[0].version)){restoreFailed=true;status.textContent='Карточка #'+d.id+' изменилась. Найдите её снова и проверьте данные.';restore(i+1);return;}add(r.items[0],d.movement?d:null);}else {restoreFailed=true;status.textContent='Не удалось восстановить позицию #'+d.id+'. Откройте накладную заново.';}restore(i+1);});}restore(0);sync();
+ })();
+--- a/public/style.css
++++ b/public/style.css
+@@ -2,3 +2,4 @@
+ [hidden]{display:none!important}.move-line{background:#fafbfd;border-color:#cdd8e5}.move-line h2{margin-top:0}.move-line .grid{align-items:end}.search-results{display:grid;gap:6px;margin:8px 0 14px;max-height:340px;overflow:auto}.result-item{display:block;text-align:left;background:white;color:#243247;border:1px solid #cdd8e5;width:100%;padding:10px 14px}.result-item strong,.result-item span{display:block}.result-item span{font-size:12px;color:#64748b;margin-top:3px}.result-item:hover:not(:disabled){background:#e8f0fa;border-color:#245e9c}.selected-equipment{padding:12px;border:1px solid #b9cde2;background:#edf4fb;border-radius:5px;margin:12px 0}.move-line>.grid{margin-bottom:12px}.move-line>button{margin-top:8px}button:disabled{opacity:.5;cursor:not-allowed}.rule-help{grid-column:1/-1;margin:0}.print small{font-size:12px}
+ /* 2.2 — compact workspace */
+ body{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:#f5f6f8;color:#202c3b}main{max-width:1440px}header{padding:12px 24px}header form{display:inline;margin-left:12px}nav{gap:8px;padding:8px 24px}nav a{padding:8px 10px;border-radius:6px}nav a:hover{background:#edf2f7;text-decoration:none}input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid #4383bd;outline-offset:2px}section{border-color:#e0e5eb;border-radius:12px}h2{margin:0 0 12px}th{font-size:12px;color:#526173}td{font-size:13px}.invoice-head,.section-head,.line-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.invoice-head h1{margin-bottom:4px}.invoice-head p{margin-top:0}.section-head h2{margin:0}.picker-grid{display:grid;grid-template-columns:2fr 1fr;gap:12px}.picker #search-status{margin:8px 0 0}.picker .search-results{margin:6px 0 0;max-height:290px;gap:0}.pick-result{display:grid;grid-template-columns:1.2fr 1.5fr 1.5fr auto;gap:12px;align-items:center;text-align:left;color:#243247;background:white;border-bottom:1px solid #e3e8ef;border-radius:0;padding:10px}.pick-result:hover:not(:disabled){background:#edf4fb}.pick-action{color:#245e9c;font-weight:600;white-space:nowrap}.invoice-line{padding:14px 0;border-bottom:1px solid #e3e8ef}.invoice-line:last-child{border-bottom:0;padding-bottom:0}.line-head strong{font-size:15px}.line-head .muted{font-size:12px}.remove-line{background:transparent;color:#9b3434;padding:5px 8px}.line-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.recipient-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-top:8px}.line-warning,.line-ready{font-size:12px;margin-top:8px;color:#925815}.line-ready{color:#24704b}.invoice-footer{position:sticky;bottom:0;background:white;border:1px solid #dce3eb;border-radius:10px;box-shadow:0 -3px 14px #2432470b;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:16px}.invoice-footer #validation{font-size:13px;color:#48566a}.invoice-footer button{flex-shrink:0}#invoice-workspace label input,#invoice-workspace label select,#invoice-workspace label textarea{display:block;margin-top:4px} @media(max-width:760px){.picker-grid,.line-grid,.recipient-grid{grid-template-columns:1fr}.pick-result{grid-template-columns:1fr 1fr}.invoice-footer{position:static;flex-wrap:wrap}.invoice-head{align-items:start}main{padding:0 12px}}
++.select-item,#select-all{width:auto;margin:0;cursor:pointer}.pagination{flex-wrap:wrap;justify-content:center}
+--- a/schema.sql
++++ b/schema.sql
+@@ -3,13 +3,16 @@
+ CREATE TABLE kinds(id bigserial PRIMARY KEY,name text UNIQUE NOT NULL,active boolean NOT NULL DEFAULT true);
+ CREATE TABLE places(id bigserial PRIMARY KEY,name text UNIQUE NOT NULL,category text NOT NULL CHECK(category IN ('warehouse','reserve','department')),active boolean NOT NULL DEFAULT true);
+ CREATE TABLE movements(id bigserial PRIMARY KEY,name text UNIQUE NOT NULL,src text NOT NULL CHECK(src IN ('warehouse','reserve','department','any')),dst text NOT NULL CHECK(dst IN ('warehouse','reserve','department','same')),active boolean NOT NULL DEFAULT true);
+-CREATE TABLE equipment(id bigserial PRIMARY KEY,version integer NOT NULL DEFAULT 0,kind_id bigint NOT NULL REFERENCES kinds,place_id bigint NOT NULL REFERENCES places,inventory text NOT NULL DEFAULT '',serial text NOT NULL DEFAULT '',model text NOT NULL DEFAULT '',supplied date,location text NOT NULL DEFAULT '',person text NOT NULL DEFAULT '',login text NOT NULL DEFAULT '',phone text NOT NULL DEFAULT '',present text NOT NULL DEFAULT '',balance text NOT NULL DEFAULT '',vks text NOT NULL DEFAULT '',radmin text NOT NULL DEFAULT '',office text NOT NULL DEFAULT '',purpose text NOT NULL DEFAULT '',note text NOT NULL DEFAULT '',archived boolean NOT NULL DEFAULT false,CHECK(trim(inventory)<>'' OR trim(serial)<>''));
++CREATE TABLE equipment(id bigserial PRIMARY KEY,version integer NOT NULL DEFAULT 0,kind_id bigint NOT NULL REFERENCES kinds,place_id bigint NOT NULL REFERENCES places,inventory text NOT NULL DEFAULT '',serial text NOT NULL DEFAULT '',model text NOT NULL DEFAULT '',supplied date,location text NOT NULL DEFAULT '',person text NOT NULL DEFAULT '',login text NOT NULL DEFAULT '',phone text NOT NULL DEFAULT '',present text NOT NULL DEFAULT '',balance text NOT NULL DEFAULT '',vks text NOT NULL DEFAULT '',radmin text NOT NULL DEFAULT '',office text NOT NULL DEFAULT '',purpose text NOT NULL DEFAULT '',note text NOT NULL DEFAULT '',pc_number text NOT NULL DEFAULT '',duplicate text NOT NULL DEFAULT '',archived boolean NOT NULL DEFAULT false,CHECK(trim(inventory)<>'' OR trim(serial)<>''));
+ CREATE UNIQUE INDEX equipment_inv_unique ON equipment(lower(trim(inventory))) WHERE trim(inventory)<>'' AND NOT archived;
+ CREATE UNIQUE INDEX equipment_serial_unique ON equipment(lower(trim(serial))) WHERE trim(serial)<>'' AND NOT archived AND lower(trim(serial)) NOT IN ('н/д','нет','-','n/a');
+ CREATE TABLE invoices(id bigserial PRIMARY KEY,created timestamptz NOT NULL DEFAULT now(),actor text NOT NULL,responsible text NOT NULL,recipient text NOT NULL,kit text NOT NULL,note text NOT NULL,items jsonb NOT NULL);
+ CREATE TABLE events(id bigserial PRIMARY KEY,equipment_id bigint REFERENCES equipment,invoice_id bigint REFERENCES invoices,created timestamptz NOT NULL DEFAULT now(),actor text NOT NULL,action text NOT NULL,before_data jsonb,after_data jsonb);
+ CREATE INDEX events_equipment ON events(equipment_id,id DESC);
+ CREATE TABLE legacy_rows(id bigserial PRIMARY KEY,raw jsonb NOT NULL,equipment_id bigint REFERENCES equipment,issue text);
++CREATE INDEX legacy_equipment_idx ON legacy_rows(equipment_id);
+ INSERT INTO kinds(name) VALUES ('сист. блок'),('монитор'),('ноутбук'),('МФУ'),('принтер'),('прочее');
+ INSERT INTO movements(name,src,dst) VALUES ('Выдача со склада','warehouse','department'),('Выдача из резерва','reserve','department'),('Возврат на склад','department','warehouse'),('Возврат в резерв','department','reserve'),('Перенос между подразделениями','department','department'),('В резерв','warehouse','reserve'),('Из резерва на склад','reserve','warehouse'),('Изменение данных','any','same');
++CREATE TABLE IF NOT EXISTS import_jobs(token text PRIMARY KEY,user_id bigint NOT NULL REFERENCES users(id),mode text NOT NULL CHECK(mode IN ('new','repair','preview')),state text NOT NULL CHECK(state IN ('running','done','error','unknown')),message text NOT NULL DEFAULT '',processed integer NOT NULL DEFAULT 0,total integer NOT NULL DEFAULT 0,created timestamptz NOT NULL DEFAULT now(),updated timestamptz NOT NULL DEFAULT now());
++CREATE INDEX IF NOT EXISTS import_jobs_user_idx ON import_jobs(user_id,created DESC);
+ COMMIT;
+--- /dev/null
++++ b/tests/importer_test.php
+@@ -0,0 +1,16 @@
++<?php
++require dirname(__DIR__).'/fields.php';
++function fail($s){throw new RuntimeException($s);}
++require dirname(__DIR__).'/importer.php';
++function check($ok,$msg){if(!$ok)throw new RuntimeException($msg);echo "OK: $msg\n";}
++function record($extra){return array_replace(array_fill_keys(array_keys(F),''),['kind'=>'монитор','department'=>'371','moved'=>'01.02.2022'],$extra);}
++function write_csv($path,$header,$records,$sep=';'){$f=fopen($path,'w');fputcsv($f,$header,$sep,'"',"\x1D");foreach($records as $r)fputcsv($f,$r,$sep,'"',"\x1D");fclose($f);}
++$a=[record(['inventory'=>'INV-001','serial'=>'SER-001','department'=>'371/СКЛ','moved'=>'19.08.2022']),record(['inventory'=>'INV-001','serial'=>'SER-001','department'=>'372','moved'=>'20.11.2026','pc_number'=>'PC-05','duplicate'=>'1']),record(['inventory'=>'INV-001','serial'=>'','department'=>'371/РЗВ','moved'=>'03.05.2024']),record(['inventory'=>'INV-002','serial'=>'SER-002']),record(['inventory'=>'INV-002','serial'=>'SER-003','moved'=>'20.11.2026']),record(['inventory'=>'','serial'=>'Н/Д']),record(['inventory'=>'INV-003','serial'=>'SER-004','department'=>'371','moved'=>'01.01.2026']),record(['inventory'=>'INV-003','serial'=>'SER-004','department'=>'372','moved'=>'01.01.2026'])];
++$groups=plan_groups($a);check(count($groups)===4,'group by inventory/serial, including missing identifier');$group=array_values($groups)[0];list($latest,$issue)=latest_group($a,$group);check($latest===1&&!$issue,'latest date, not row order');$v=preview_history($a);check($v['rows']===8&&$v['cards']===1&&$v['issues']===5,'conflicting serial, missing IDs and same-date disagreement flagged');
++$b=[record(['inventory'=>'INV-1','serial'=>'S1']),record(['inventory'=>'','serial'=>'S1','moved'=>'01.01.2026'])];$g=array_values(plan_groups($b))[0];list($i,$issue)=latest_group($b,$g);check(!$issue&&group_snapshot($b,$g,$i)['inventory']==='INV-1','retain stable historical identifier');
++$b=[record(['inventory'=>'INV-3','serial'=>'н/д']),record(['inventory'=>'INV-4','serial'=>'Н/Д'])];check(count(plan_groups($b))===2,'placeholder serials are not grouped');check(group_snapshot($b,[0],0)['serial']==='','placeholder is blank only in current card');
++$b=[record(['inventory'=>'INV-5']),record(['inventory'=>'INV-5'])];check(preview_history($b)['cards']===1,'identical latest rows retain one card');
++$b=[record(['inventory'=>'INV-6','moved'=>'31.02.2025']),record(['inventory'=>'INV-6','moved'=>'01.02.2026'])];check(preview_history($b)['issues']===2,'invalid date not silently chosen');
++$tmp=tempnam(sys_get_temp_dir(),'svt-test');try{write_csv($tmp,array_values(F),array_map('array_values',$a));$r=read_csv_rows($tmp);check($r===$a,'24-column UTF-8 round trip');$data=file_get_contents($tmp);file_put_contents($tmp,iconv('UTF-8','CP1251',$data));check(read_csv_rows($tmp)===$a,'Windows-1251 automatic conversion');$keys=array_reverse(array_keys(F));$headers=[];foreach($keys as $k)$headers[]=F[$k];$records=[];foreach($a as $row){$v=[];foreach($keys as $k)$v[]=$row[$k];$records[]=$v;}write_csv($tmp,$headers,$records,',');check(read_csv_rows($tmp)===$a,'reordered named columns and comma delimiter');}finally{unlink($tmp);}
++$r=read_csv_rows(dirname(__DIR__).'/test.csv');check(count($r)===10&&count($r[0])===24,'original v2 22-column test.csv supported');
++if(isset($argv[1])){$r=read_input_rows($argv[1],$argv[1]);check(count($r)===1&&$r[0]['moved']==='2026-11-20'&&$r[0]['inventory']==='000123'&&$r[0]['pc_number']==='0007','XLSX sheet selection, dates and zero-padded numeric identifiers');}
+--- a/update.sh
++++ b/update.sh
+@@ -3,16 +3,31 @@
+ src=$(cd "$(dirname "$0")" && pwd)
+ dst=/opt/svt-web-v2
+ if [ "$(id -u)" != 0 ]; then echo 'Запустите от root'; exit 1; fi
++if [ "$src" = "$dst" ]; then echo 'Распакуйте обновление в отдельную папку, не поверх установленной версии'; exit 1; fi
+ if [ ! -f "$dst/config.php" ] || [ ! -f "$dst/public/index.php" ]; then echo 'Не найдена установленная версия 2.x'; exit 1; fi
+-for f in common.php public/index.php; do php -l "$src/$f"; done
+-backup="/opt/svt-web-v2-code-backup-$(date +%Y%m%d-%H%M%S)"
+-mkdir -m 700 "$backup"
+-for f in common.php public/index.php public/move.js public/style.css; do
+- mkdir -p "$backup/$(dirname "$f")"
+- cp -a "$dst/$f" "$backup/$f"
+-done
+-for f in common.php public/index.php public/move.js public/style.css; do
+- cp "$src/$f" "$dst/$f"
+-done
+-echo "Обновлено. Резервная копия кода: $backup"
+-echo 'База данных и config.php не изменены. Обновите страницу Ctrl+F5.'
++files=(fields.php common.php import.php importer.php web_import.php xlsx.py schema.sql migrate.sql public/index.php public/move.js public/style.css public/bulk.js public/import.js)
++for f in "${files[@]}"; do test -f "$src/$f" || { echo "Отсутствует $f"; exit 1; }; case "$f" in *.php) php -l "$src/$f";; esac; done
++# Confirm the deployed config really points at the expected database and role.
++actual=$(sudo -u svtweb php -r 'require $argv[1]; echo q("SELECT current_database() || chr(58) || current_user")->fetchColumn();' "$dst/common.php")
++if [ "$actual" != svt2:svtweb ]; then echo "Остановлено: фактическое подключение $actual, ожидалось svt2:svtweb"; exit 1; fi
++umask 077
++backup=$(mktemp -d /opt/svt-web-v2-backup-XXXXXXXX)
++echo "Резервная копия: $backup"
++sudo -u postgres pg_dump -Fc svt2 > "$backup/svt2.dump"
++for f in "${files[@]}" config.php; do if [ -f "$dst/$f" ]; then mkdir -p "$backup/code/$(dirname "$f")"; cp -a "$dst/$f" "$backup/code/$f"; fi; done
++# No DROP, TRUNCATE, new database, role or config replacement.
++sudo -u svtweb psql -d svt2 -v ON_ERROR_STOP=1 < "$src/migrate.sql"
++for f in "${files[@]}"; do install -o root -g root -m 0644 "$src/$f" "$dst/$f.new"; mv -f "$dst/$f.new" "$dst/$f"; done
++# Allow large uploads in the dedicated pool only, preserving local options.
++shopt -s nullglob
++pools=(/etc/php/*/fpm/pool.d/svt2.conf)
++if [ "${#pools[@]}" = 1 ]; then
++ pool=${pools[0]}; version=$(echo "$pool" | cut -d/ -f4); cp -a "$pool" "$backup/pool.conf"
++ for option in 'upload_max_filesize=100M' 'post_max_size=105M'; do
++  key=${option%%=*}; value=${option#*=};
++  if ! grep -Eq "^[[:space:]]*php_(admin_)?value\[$key\][[:space:]]*=" "$pool"; then printf '\nphp_admin_value[%s] = %s\n' "$key" "$value" >> "$pool"; fi
++ done
++ if ! "php-fpm${version}" -t || ! systemctl reload "php${version}-fpm"; then cp -a "$backup/pool.conf" "$pool"; systemctl reload "php${version}-fpm" || true; echo 'ВНИМАНИЕ: настройки размера загрузки восстановлены. Проверьте FPM вручную.'; fi
++else echo 'Не найден единственный pool svt2.conf; лимиты загрузки не менялись.'; fi
++echo 'Обновление кода и схемы завершено. База svt2, роль svtweb, пользователи, накладные и config.php сохранены.'
++echo 'Откройте /svt2/ и нажмите Ctrl+F5. Пересборка истории выполняется отдельно, после проверки резервной копии.'
+--- /dev/null
++++ b/web_import.php
+@@ -0,0 +1,26 @@
++<?php
++// This file is outside the public directory and is invoked by authenticated index.php.
++require_once __DIR__.'/importer.php';
++function import_json($data,$status=200){http_response_code($status);header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');echo j($data);}
++function import_status(){global $me;$token=g('token');if(!$me||$me['role']!=='admin'){import_json(['error'=>'Недостаточно прав'],403);return;}if(!preg_match('/^[a-f0-9]{32}$/D',$token)){import_json(['error'=>'Некорректный номер задания'],400);return;}$r=one('SELECT token,mode,state,message,processed,total,updated,EXTRACT(EPOCH FROM (now()-updated))::integer AS age FROM import_jobs WHERE token=? AND user_id=?',[$token,$me['id']]);import_json($r?:['state'=>'pending']);}
++function run_web_import(){
++ global $me,$c,$db;$tmp=null;$job=null;$progressDb=null;$responded=false;$finished=false;
++ try{
++ if(!$me||$me['role']!=='admin'){import_json(['error'=>'Недостаточно прав'],403);return;}
++ if(!hash_equals($_SESSION['csrf'],p('csrf')))fail('Сессия устарела или файл превысил post_max_size');
++ $token=p('token');if(!preg_match('/^[a-f0-9]{32}$/D',$token))fail('Некорректный номер задания');$mode=p('mode');if(!in_array($mode,['new','repair','preview'],true))fail('Неизвестный режим');
++ $f=$_FILES['file']??null;$name='';if($f&&$f['error']!==UPLOAD_ERR_NO_FILE){if($f['error']!==UPLOAD_ERR_OK)fail('Ошибка загрузки файла: '.$f['error'].' (проверьте лимиты PHP)');if(!is_uploaded_file($f['tmp_name']))fail('Файл не загружен');$name=$f['name'];if(!in_array(strtolower(pathinfo($name,PATHINFO_EXTENSION)),['csv','xlsx'],true))fail('Выберите CSV или XLSX');if($f['size']>100*1024*1024)fail('Файл больше 100 МБ');$tmp=tempnam(sys_get_temp_dir(),'svt2-upload-');if(!$tmp||!move_uploaded_file($f['tmp_name'],$tmp))fail('Не удалось сохранить загрузку');chmod($tmp,0600);}elseif($mode!=='repair')fail('Выберите файл');
++ $actor=actor();$progressDb=new PDO($c['dsn'],$c['user'],$c['password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false]);
++ q("INSERT INTO import_jobs(token,user_id,mode,state,message) VALUES(?,?,?,'running','Файл получен, проверка данных')",[$token,$me['id'],$mode]);$job=$token;
++ $update=function($state,$message,$done=0,$total=0)use($progressDb,$token){try{$s=$progressDb->prepare('UPDATE import_jobs SET state=?,message=?,processed=?,total=?,updated=now() WHERE token=?');$s->execute([$state,$message,$done,$total,$token]);}catch(Throwable $e){error_log('SVT import status: '.$e->getMessage());}};
++ register_shutdown_function(function()use(&$finished,$update,&$tmp){if(!$finished){$update('unknown','Процесс прерван. Проверьте архив исходных строк перед повтором.');}if($tmp&&is_file($tmp))unlink($tmp);});
++ session_write_close();ignore_user_abort(true);set_time_limit(0);ini_set('memory_limit','512M');
++ // FPM finishes the upload response first; the same process then performs the import.
++ if(function_exists('fastcgi_finish_request')){import_json(['ok'=>true,'accepted'=>true,'token'=>$token]);$responded=true;fastcgi_finish_request();}
++ $all=$tmp?read_input_rows($tmp,$name):null;
++ if($mode==='preview'){$result=preview_message(preview_history($all));$update('done','Предварительная проверка (без изменений учёта). '.$result,count($all),count($all));}
++ else{$result=import_history($all,$mode,function($m,$n=0,$total=0)use($update){$update('running',$m,$n,$total);},$actor);$update('done',$result,1,1);}
++ $finished=true;if(!$responded)import_json(['ok'=>true,'token'=>$token,'result'=>$result]);
++ }catch(Throwable $e){$message=$e instanceof PDOException?'Ошибка базы данных. Подробности в журнале сервера.':$e->getMessage();if($e instanceof PDOException)error_log($e->getMessage());if($job&&isset($update))$update('error',$message);$finished=true;if(!$responded)import_json(['error'=>$message],400);}
++ finally{if($tmp&&is_file($tmp))unlink($tmp);}
++}
+--- /dev/null
++++ b/xlsx.py
+@@ -0,0 +1,115 @@
++#!/usr/bin/env python3
++"""Read the saved values of an XLSX worksheet; no third-party packages."""
++import csv
++import datetime as dt
++import decimal
++import posixpath
++import re
++import sys
++import xml.etree.ElementTree as ET
++import zipfile
++
++NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
++REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
++T = lambda name: '{' + NS + '}' + name
++
++def norm(value):
++    return re.sub(r'[^\w]+', '', value.casefold().replace('ё', 'е')).replace('_','')
++
++def convert(src, dst):
++    with zipfile.ZipFile(src) as z:
++        if sum(x.file_size for x in z.infolist()) > 300_000_000:
++            raise ValueError('слишком большой распакованный XLSX')
++        wb = ET.fromstring(z.read('xl/workbook.xml'))
++        sheets = list(wb.find(T('sheets')))
++        if not sheets:
++            raise ValueError('нет листов')
++        sh = next((s for s in sheets if s.get('name', '').strip().casefold() == 'база'), sheets[0])
++        rid = sh.get('{' + REL + '}id')
++        rels = ET.fromstring(z.read('xl/_rels/workbook.xml.rels'))
++        target = next(x.get('Target') for x in rels if x.get('Id') == rid and x.get('TargetMode') != 'External')
++        path = target.lstrip('/') if target.startswith('/') else posixpath.normpath('xl/' + target)
++        if not path.startswith('xl/') or path not in z.namelist():
++            raise ValueError('некорректный путь листа')
++        shared = []
++        if 'xl/sharedStrings.xml' in z.namelist():
++            shared = [''.join(t.text or '' for t in s.iter(T('t'))) for s in ET.fromstring(z.read('xl/sharedStrings.xml'))]
++        formats, styles = {}, []
++        if 'xl/styles.xml' in z.namelist():
++            st = ET.fromstring(z.read('xl/styles.xml'))
++            formats = {int(x.get('numFmtId')): x.get('formatCode', '') for x in st.findall(T('numFmts')+'/'+T('numFmt'))}
++            xfs = st.find(T('cellXfs'))
++            if xfs is not None:
++                styles = [formats.get(int(x.get('numFmtId', '0')), '') for x in xfs]
++        props = wb.find(T('workbookPr'))
++        old_epoch = props is not None and props.get('date1904') in ('1', 'true')
++        epoch = dt.datetime(1904,1,1) if old_epoch else dt.datetime(1899,12,30)
++        width, dates, n = None, set(), 0
++        with z.open(path) as xml, open(dst, 'w', encoding='utf-8', newline='') as f:
++            writer = csv.writer(f, delimiter=';')
++            for _, row in ET.iterparse(xml, events=('end',)):
++                if row.tag != T('row'):
++                    continue
++                vals = {}
++                row_number = row.get('r', '?')
++                for c in row.findall(T('c')):
++                    ref = c.get('r', '')
++                    match = re.match(r'^([A-Z]+)\d+$', ref)
++                    if not match:
++                        raise ValueError('неизвестный адрес ячейки')
++                    col = 0
++                    for ch in match.group(1):
++                        col = col*26 + ord(ch)-64
++                    typ = c.get('t', 'n')
++                    v = c.findtext(T('v'), default='')
++                    if typ == 's':
++                        v = shared[int(v)] if v else ''
++                    elif typ == 'inlineStr':
++                        v = ''.join(t.text or '' for t in c.iter(T('t')))
++                    elif typ == 'e':
++                        raise ValueError('ошибка вычисления в ячейке '+ref+'; сохраните CSV после проверки')
++                    elif typ == 'd' and col in dates and v:
++                        v = dt.datetime.strptime(v[:10], '%Y-%m-%d').date().isoformat()
++                    elif typ == 'n' and v:
++                        num = decimal.Decimal(v)
++                        if col in dates:
++                            # Account for the Excel 1900 leap-year bug for early dates.
++                            correction = 1 if not old_epoch and 0 < num < 60 else 0
++                            v = (epoch+dt.timedelta(days=float(num)+correction)).date().isoformat()
++                        else:
++                            if abs(num.adjusted()) > 100:
++                                raise ValueError('слишком большое число в '+ref)
++                            v = format(num, 'f')
++                            if '.' in v:
++                                v = v.rstrip('0').rstrip('.')
++                            style = int(c.get('s','0'))
++                            fmt = styles[style] if style < len(styles) else ''
++                            if re.fullmatch(r'0+',fmt) and num == int(num) and num >= 0:
++                                v = v.zfill(len(fmt))
++                    if not v and c.find(T('f')) is not None and not (typ == 'str' and c.find(T('v')) is not None):
++                        raise ValueError('нет сохранённого результата формулы в '+ref+'; пересчитайте и сохраните файл в Excel или CSV')
++                    if v:
++                        vals[col] = v
++                row.clear()
++                if not vals:
++                    continue
++                if width is None:
++                    width = max(vals)
++                    if width not in (22,24):
++                        raise ValueError('в заголовке найдено %d столбцов вместо 22 или 24' % width)
++                    dates = {i for i,v in vals.items() if norm(v) in ('датаперемещения','датапоставки')}
++                if max(vals) > width:
++                    raise ValueError('лишний непустой столбец в строке '+row_number)
++                writer.writerow([vals.get(i,'') for i in range(1,width+1)])
++                n += 1
++                if n > 100001:
++                    raise ValueError('больше 100 000 записей')
++        if n < 2:
++            raise ValueError('нет данных на выбранном листе')
++
++if __name__ == '__main__':
++    try:
++        convert(*sys.argv[1:])
++    except Exception as exc:
++        print(str(exc), file=sys.stderr)
++        sys.exit(1)
